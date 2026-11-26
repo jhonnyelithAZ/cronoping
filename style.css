@@ -1,0 +1,14 @@
+body {
+  margin: 0;
+  background-color: #111;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+canvas {
+  border: 3px solid #333;
+  background-color: #2d4c2b; /* Verde selva para ir entrando en la Prehistoria */
+  image-rendering: pixelated; /* Mantiene los bordes nítidos para pixel art */
+}
