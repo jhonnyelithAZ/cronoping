@@ -23,7 +23,7 @@ function destroyTileAt(row, col) {
     map[row][col] = 0;
     const tx = col * TILE_SIZE + 16;
     const ty = row * TILE_SIZE + 16;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       mineParticles.push({
         x: tx,
         y: ty,
@@ -67,10 +67,9 @@ function destroyTilesAround(cx, cy, radius) {
   }
 }
 
-function damageEnemy(enemy, pushDirX, pushDirY, silent = false, sourceType = 'melee') {
+function damageEnemy(enemy, pushDirX, pushDirY, silent = false, sourceType = 'melee', damageAmount = 1) {
   if (enemy.dormant || enemy.isAirborne || enemy.isOffscreen) return;
 
-  // El Tiranosaurio Mutado solo recibe daño cuando está aturdido tras chocar con el borde
   if (enemy.type === 'trex_boss' && enemy.aiState !== 'stunned') {
     playTone(210, 'square', 0.06, 0.1, 140);
     for (let i = 0; i < 4; i++) {
@@ -86,16 +85,13 @@ function damageEnemy(enemy, pushDirX, pushDirY, silent = false, sourceType = 'me
     return;
   }
 
-  // Campeón del Coliseo en Fase 2 (Carro de guerra): invulnerable hasta chocar con el muro
   if (enemy.type === 'greatsword_boss' && enemy.phase === 2) {
     playTone(240, 'square', 0.06, 0.1, 160);
     return;
   }
 
-  // Campeón del Coliseo en Fase 3 (Espada y Escudo)
   if (enemy.type === 'greatsword_boss' && enemy.phase === 3) {
     if (enemy.aiState === 'p3_guard') {
-      // Si intenta embestir (lunge) y le das con Espadón o su onda de aire, lo aturdes
       if (enemy.isLunging && (sourceType === 'greatsword' || sourceType === 'air_wave')) {
         enemy.aiState = 'p3_stunned';
         enemy.isLunging = false;
@@ -105,7 +101,6 @@ function damageEnemy(enemy, pushDirX, pushDirY, silent = false, sourceType = 'me
         return;
       }
 
-      // En guardia normal bloquea piedras, ondas de aire y ataques
       playTone(580, 'square', 0.08, 0.14, 320);
       enemy.shieldFlash = 10;
       if (sourceType === 'stone') {
@@ -119,9 +114,13 @@ function damageEnemy(enemy, pushDirX, pushDirY, silent = false, sourceType = 'me
     }
   }
 
-  enemy.hp--;
+  enemy.hp -= damageAmount;
   enemy.hitFlash = 10;
   if (!silent) playSound('hit');
+
+  if (raptorFrenzyTimer <= 0 && !kamehameha.active) {
+    specialEnergy = Math.min(specialMaxEnergy, specialEnergy + 10);
+  }
 
   const push = enemy.isBoss ? 3 : 14;
   const px = enemy.x + pushDirX * push;
@@ -132,7 +131,6 @@ function damageEnemy(enemy, pushDirX, pushDirY, silent = false, sourceType = 'me
   }
 
   if (enemy.hp <= 0) {
-    // Transición de Fases del Campeón del Coliseo (Fase 1 -> Fase 2 Carro de Guerra)
     if (enemy.type === 'greatsword_boss' && (enemy.phase === undefined || enemy.phase === 1)) {
       startChampionPhase2(enemy);
       return;
@@ -156,7 +154,7 @@ function updateBarbedWires() {
     }
 
     const wBox = { x: w.x - w.w / 2, y: w.y - w.h / 2, w: w.w, h: w.h };
-    if (player.invincibleTimer === 0 && rectsOverlap(playerBox, wBox)) {
+    if (player.invincibleTimer === 0 && raptorFrenzyTimer === 0 && rectsOverlap(playerBox, wBox)) {
       damagePlayer(1, 55);
       showMessage('¡Te quemaste con los alambres de púas al rojo vivo! (-1 ♥)', 130);
     }
@@ -169,11 +167,10 @@ function updateEnemyProjectiles() {
   for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
     const b = enemyProjectiles[i];
 
-    // Bumerán del Campeón del Coliseo (va y regresa hacia el jefe)
     if (b.kind === 'thrown_sword') {
       b.life--;
-      b.spinAngle = (b.spinAngle || 0) + 0.35;
-      if (b.life < 45 && b.owner && b.owner.alive) {
+      b.spinAngle = (b.spinAngle || 0) + 0.28;
+      if (b.life < 55 && b.owner && b.owner.alive) {
         const ox = (b.owner.x + b.owner.size / 2) - (b.x + b.size / 2);
         const oy = (b.owner.y + b.owner.size / 2) - (b.y + b.size / 2);
         const od = Math.hypot(ox, oy) || 1;
@@ -212,7 +209,7 @@ function updateEnemyProjectiles() {
     }
 
     if (map[row][col] !== 0) {
-      if (b.kind === 'arrow' || b.kind === 'blue_fire') {
+      if (b.kind === 'arrow' || b.kind === 'blue_fire' || b.kind === 'void_orb') {
         enemyProjectiles.splice(i, 1);
         continue;
       } else {
@@ -222,7 +219,7 @@ function updateEnemyProjectiles() {
     }
 
     const bBox = { x: b.x, y: b.y, w: b.size, h: b.size };
-    if (player.invincibleTimer === 0 && rectsOverlap(playerBox, bBox)) {
+    if (player.invincibleTimer === 0 && raptorFrenzyTimer === 0 && rectsOverlap(playerBox, bBox)) {
       damagePlayer(b.damage, 60);
       if (b.kind !== 'thrown_sword') {
         enemyProjectiles.splice(i, 1);
@@ -239,6 +236,8 @@ function updateEnemies() {
     if (enemy.hitFlash > 0) enemy.hitFlash--;
     if (enemy.shieldFlash > 0) enemy.shieldFlash--;
     if (enemy.orbitHitCooldown > 0) enemy.orbitHitCooldown--;
+    if (enemy.frenzyHitCooldown > 0) enemy.frenzyHitCooldown--;
+    if (enemy.kamehamehaHitCooldown > 0) enemy.kamehamehaHitCooldown--;
     if (enemy.interferenceTimer > 0) enemy.interferenceTimer--;
 
     const slowFactor = enemy.interferenceTimer > 0 ? 0.48 : 1;
@@ -259,7 +258,7 @@ function updateEnemies() {
     if (enemy.isAirborne || enemy.isOffscreen || enemy.noContactDamage) return;
 
     const enemyBox = { x: enemy.x, y: enemy.y, w: enemy.size, h: enemy.size };
-    if (player.invincibleTimer === 0 && rectsOverlap(playerBox, enemyBox)) {
+    if (player.invincibleTimer === 0 && raptorFrenzyTimer === 0 && rectsOverlap(playerBox, enemyBox)) {
       damagePlayer(enemy.damage, 60);
     }
   });

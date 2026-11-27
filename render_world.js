@@ -1,6 +1,7 @@
 function drawMap() {
   const isDesert = currentEra.theme === 'desert';
   const isColosseum = currentEra.theme === 'colosseum';
+  const isAnomaly = currentEra.theme === 'anomaly';
 
   for (let row = 0; row < map.length; row++) {
     for (let col = 0; col < map[row].length; col++) {
@@ -11,7 +12,40 @@ function drawMap() {
       const tile = map[row][col];
       const seed = (row * 31 + col * 17) % 10;
 
-      if (isColosseum) {
+      if (isAnomaly) {
+        ctx.fillStyle = '#090d16';
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        ctx.strokeStyle = 'rgba(139, 92, 246, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
+
+        if (tile === 0 && seed === 3) {
+          const glitchColor = Math.floor((frameCount + row * 7) / 12) % 2 === 0
+            ? 'rgba(0, 245, 212, 0.25)'
+            : 'rgba(236, 72, 153, 0.25)';
+          ctx.fillStyle = glitchColor;
+          ctx.fillRect(x + 8, y + 12, 14, 3);
+        }
+
+        if (tile === 1) {
+          ctx.fillStyle = '#1e1b4b';
+          ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+          ctx.strokeStyle = '#a855f7';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+          ctx.fillStyle = '#00f5d4';
+          ctx.fillRect(x + 12, y + 12, 8, 8);
+        } else if (tile === 2) {
+          ctx.fillStyle = 'rgba(0, 245, 212, 0.16)';
+          ctx.fillRect(x + 3, y + 24, 26, 6);
+          ctx.fillStyle = '#312e81';
+          ctx.fillRect(x + 6, y + 4, 20, 24);
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillRect(x + 11, y + 8, 10, 14);
+          ctx.fillStyle = '#f43f5e';
+          ctx.fillRect(x + 14, y + 12, 4, 6);
+        }
+      } else if (isColosseum) {
         ctx.fillStyle = '#6b7280'; ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
         ctx.fillStyle = '#4b5563';
         ctx.fillRect(x, y + 15, TILE_SIZE, 1);
@@ -196,7 +230,6 @@ function drawGreatswordPickup() {
   ctx.fillStyle = 'rgba(249, 115, 22, 0.32)';
   ctx.fill();
 
-  // Espadón gigante clavado con aura naranja
   ctx.fillStyle = '#f97316';
   ctx.fillRect(x + 8, y + 2 + bob, 12, 3);
   ctx.fillStyle = '#78350f';

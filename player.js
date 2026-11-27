@@ -8,13 +8,155 @@ function getDirectionFromKey(key) {
   return '';
 }
 
+function findNearestEnemy() {
+  const px = player.x + player.size / 2;
+  const py = player.y + player.size / 2;
+  let nearest = null;
+  let minDist = Infinity;
+
+  enemies.forEach((e) => {
+    if (!e.alive || e.dormant || e.isAirborne || e.isOffscreen) return;
+    const ex = e.x + e.size / 2;
+    const ey = e.y + e.size / 2;
+    const d = Math.hypot(ex - px, ey - py);
+    if (d < minDist) {
+      minDist = d;
+      nearest = e;
+    }
+  });
+  return nearest;
+}
+
+function activateSpecialAbility() {
+  if (!equippedSpecial) {
+    showMessage('Aún no has absorbido ninguna habilidad especial de jefe.', 140);
+    return;
+  }
+  if (specialEnergy < specialMaxEnergy) {
+    showMessage(`Habilidad especial recargando (${Math.floor(specialEnergy)}%).`, 110);
+    return;
+  }
+
+  // 1. ESPECIAL RAPTOR: 3 segundos de embestida invulnerable dirigida con los controles
+  if (equippedSpecial === 'raptor') {
+    specialEnergy = 0;
+    raptorFrenzyTimer = 180;
+    raptorTrail = [];
+    raptorFrenzyDirX = player.facing === 'left' ? -1 : player.facing === 'right' ? 1 : 0;
+    raptorFrenzyDirY = player.facing === 'up' ? -1 : player.facing === 'down' ? 1 : 0;
+    playSound('roar');
+    playSound('dash');
+    showMessage('¡FRENESÍ DEL RAPTOR (3s)! Guía tu embestida invulnerable con [WASD] / [Flechas].', 180);
+    return;
+  }
+
+  // 2. ESPECIAL COLOSO: Arroja las rocas flotantes hacia el enemigo más cercano (o al frente si no hay)
+  if (equippedSpecial === 'colossus') {
+    const stones = getOrbitingStones().filter(s => s.active);
+    if (stones.length === 0) {
+      showMessage('¡El cinturón de rocas aún se está regenerando!', 130);
+      return;
+    }
+
+    const target = findNearestEnemy();
+    const fDirX = player.facing === 'left' ? -1 : player.facing === 'right' ? 1 : 0;
+    const fDirY = player.facing === 'up' ? -1 : player.facing === 'down' ? 1 : 0;
+    const tx = target ? (target.x + target.size / 2) : (player.x + player.size / 2 + fDirX * 260);
+    const ty = target ? (target.y + target.size / 2) : (player.y + player.size / 2 + fDirY * 260);
+
+    specialEnergy = 0;
+
+    stones.forEach((s) => {
+      orbitStones[s.index].active = false;
+      orbitStones[s.index].respawnTimer = 420;
+
+      const dx = tx - s.x;
+      const dy = ty - s.y;
+      const mag = Math.hypot(dx, dy) || 1;
+      const speed = 8.5;
+
+      projectiles.push({
+        kind: 'colossus_rock',
+        target: target || null,
+        x: s.x - 6,
+        y: s.y - 6,
+        size: 12,
+        vx: (dx / mag) * speed,
+        vy: (dy / mag) * speed,
+        life: 90
+      });
+    });
+
+    playSound('slam');
+    const dest = target ? `hacia ${target.name}` : 'al frente';
+    showMessage(`¡LLUVIA DE METEOROS! Arrojaste ${stones.length} rocas ${dest}.`, 160);
+    return;
+  }
+
+  // 3. ESPECIAL ESPADÓN: Tormenta de 8 ondas de aire cortantes alrededor
+  if (equippedSpecial === 'greatsword') {
+    specialEnergy = 0;
+    const cx = player.x + player.size / 2;
+    const cy = player.y + player.size / 2;
+
+    for (let i = 0; i < 8; i++) {
+      const ang = (Math.PI * 2 / 8) * i;
+      projectiles.push({
+        kind: 'air_wave',
+        x: cx - 8,
+        y: cy - 8,
+        size: 16,
+        vx: Math.cos(ang) * 8.4,
+        vy: Math.sin(ang) * 8.4,
+        life: 36
+      });
+    }
+
+    for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+      const b = enemyProjectiles[i];
+      if (Math.hypot((b.x + b.size / 2) - cx, (b.y + b.size / 2) - cy) < 110) {
+        enemyProjectiles.splice(i, 1);
+      }
+    }
+    enemies.forEach((e) => {
+      if (!e.alive || e.dormant || e.isAirborne) return;
+      const d = Math.hypot((e.x + e.size / 2) - cx, (e.y + e.size / 2) - cy);
+      if (d < 85) {
+        damageEnemy(e, ((e.x + e.size / 2) - cx) / (d || 1), ((e.y + e.size / 2) - cy) / (d || 1), false, 'greatsword', 2);
+      }
+    });
+
+    playSound('sword');
+    playTone(760, 'sine', 0.16, 0.14, 300);
+    showMessage('¡TORMENTA DE FILO! Ondas cortantes liberadas.', 150);
+    return;
+  }
+
+  // 4. ESPECIAL ARQUITECTO (ENERGÍA VIVIENTE): Ráfaga ancha durante 3s con movimiento lento para apuntar
+  if (equippedSpecial === 'architect') {
+    specialEnergy = 0;
+    const dirX = player.facing === 'left' ? -1 : player.facing === 'right' ? 1 : 0;
+    const dirY = player.facing === 'up' ? -1 : player.facing === 'down' ? 1 : 0;
+    kamehameha = {
+      active: true,
+      timer: 180,
+      dirX,
+      dirY,
+      endX: player.x + player.size / 2 + dirX * 480,
+      endY: player.y + player.size / 2 + dirY * 480,
+      targetBlock: null
+    };
+    playTone(220, 'sawtooth', 0.35, 0.18, 680);
+    showMessage('¡ENERGÍA VIVIENTE! Muévete despacio con [WASD] para apuntar el rayo (3s).', 180);
+  }
+}
+
 window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
-  const devKeys = ['f1', 'f2', 'f3', 'f4', 'f6', 'f7', 'f8', 'f9'];
+  const devKeys = ['f1', 'f2', 'f3', 'f4', 'f6', 'f7', 'f8', 'f9', 'f10', 'f11'];
   if (key === 'tab' || key === ' ' || devKeys.includes(key)) e.preventDefault();
   keys[key] = true;
 
-  // Puertas traseras de prueba por era y fase (F5 queda libre para recargar navegador)
   if (key === 'f1') { jumpToEraDev(0, 'start'); return; }
   if (key === 'f2') { jumpToEraDev(0, 'stampede'); return; }
   if (key === 'f3') { jumpToEraDev(0, 'trex'); return; }
@@ -23,7 +165,9 @@ window.addEventListener('keydown', (e) => {
   if (key === 'f7') { jumpToEraDev(2, 'wave1'); return; }
   if (key === 'f8') { jumpToEraDev(2, 'wave2'); return; }
   if (key === 'f9') { jumpToEraDev(2, 'boss'); return; }
-  
+  if (key === 'f10') { jumpToEraDev(3, 'start'); return; }
+  if (key === 'f11') { jumpToEraDev(3, 'boss'); return; }
+
   if (gameState === 'ability_unlock') {
     if (unlockedAbilityData && unlockedAbilityData.lockTimer <= 0 && (key === 'enter' || key === ' ')) {
       gameState = 'playing';
@@ -52,8 +196,19 @@ window.addEventListener('keydown', (e) => {
 
   if (gameState !== 'playing') return;
 
+  // Activar Habilidad Especial con [I] y rotar con [Z]
+  if (key === 'i') {
+    activateSpecialAbility();
+    return;
+  }
+  if (key === 'z') {
+    cycleSpecialAbility();
+    return;
+  }
+
+  // Pasiva: Arremetida Raptor con doble toque
   const dir = getDirectionFromKey(key);
-  if (dir && !e.repeat && hasRaptorDash) {
+  if (dir && !e.repeat && hasRaptorDash && raptorFrenzyTimer <= 0 && !kamehameha.active) {
     if (dash.cooldown > 0 || dash.timer > 0) {
       lastTapDir = '';
     } else {
@@ -116,7 +271,8 @@ window.addEventListener('keydown', (e) => {
     playSound('pulse');
   }
 
-  if ((key === 'f' || key === 'j') && attack.cooldown === 0) {
+  // Ataque normal con [J] (o [F])
+  if ((key === 'j' || key === 'f') && attack.cooldown === 0 && !kamehameha.active) {
     if (equippedWeapon === 'sling') {
       if (slingAmmo > 0) {
         slingAmmo--;
@@ -145,7 +301,6 @@ window.addEventListener('keydown', (e) => {
       attack.hitEnemies = [];
       playSound(equippedWeapon === 'greatsword' ? 'sword' : equippedWeapon);
 
-      // El Espadón dispara además una pequeña onda de aire cortante
       if (equippedWeapon === 'greatsword') {
         let vx = 0, vy = 0;
         const waveSpeed = 8.4;
@@ -194,12 +349,14 @@ function rectsOverlap(a, b) {
 }
 
 function getOrbitingStones() {
+  if (orbitStones.length === 0) initOrbitStones();
   const stones = [];
   const cx = player.x + player.size / 2;
   const cy = player.y + player.size / 2;
-  const radius = 32;
-  for (let i = 0; i < orbitStones.length; i++) {
-    const angle = frameCount * 0.08 + (Math.PI * 2 / 3) * i;
+  const radius = 48;
+  const total = orbitStones.length;
+  for (let i = 0; i < total; i++) {
+    const angle = frameCount * 0.075 + ((Math.PI * 2) / total) * i;
     stones.push({
       index: i,
       active: orbitStones[i].active,
@@ -266,10 +423,70 @@ function updatePlayerMovementAndPickups() {
   if (charger.cooldown > 0) charger.cooldown--;
   if (fruitTree && fruitTree.cooldown > 0) fruitTree.cooldown--;
 
+  if (unlockedSpecials.length > 0 && raptorFrenzyTimer <= 0 && !kamehameha.active && specialEnergy < specialMaxEnergy) {
+    specialEnergy = Math.min(specialMaxEnergy, specialEnergy + 0.24);
+  }
+
+  for (let i = raptorTrail.length - 1; i >= 0; i--) {
+    raptorTrail[i].life--;
+    if (raptorTrail[i].life <= 0) raptorTrail.splice(i, 1);
+  }
+
   let nextX = player.x, nextY = player.y;
   player.isMoving = false;
 
-  if (dash.timer > 0) {
+  if (kamehameha.active) {
+    // Movimiento lento mientras disparas para apuntar y barrer el rayo
+    const slowSpeed = player.speed * 0.45;
+    if (keys['a'] || keys['arrowleft'])  { nextX -= slowSpeed; player.facing = 'left'; player.isMoving = true; }
+    if (keys['d'] || keys['arrowright']) { nextX += slowSpeed; player.facing = 'right'; player.isMoving = true; }
+    if (canMoveTo(nextX, player.y, player.size)) player.x = nextX;
+
+    if (keys['w'] || keys['arrowup'])    { nextY -= slowSpeed; player.facing = 'up'; player.isMoving = true; }
+    if (keys['s'] || keys['arrowdown'])  { nextY += slowSpeed; player.facing = 'down'; player.isMoving = true; }
+    if (canMoveTo(player.x, nextY, player.size)) player.y = nextY;
+
+    kamehameha.dirX = player.facing === 'left' ? -1 : player.facing === 'right' ? 1 : 0;
+    kamehameha.dirY = player.facing === 'up' ? -1 : player.facing === 'down' ? 1 : 0;
+  } else if (raptorFrenzyTimer > 0) {
+    raptorFrenzyTimer--;
+    player.isMoving = true;
+
+    let steerX = 0, steerY = 0;
+    if (keys['a'] || keys['arrowleft'])  steerX -= 1;
+    if (keys['d'] || keys['arrowright']) steerX += 1;
+    if (keys['w'] || keys['arrowup'])    steerY -= 1;
+    if (keys['s'] || keys['arrowdown'])  steerY += 1;
+
+    if (steerX !== 0 || steerY !== 0) {
+      const mag = Math.hypot(steerX, steerY) || 1;
+      raptorFrenzyDirX = steerX / mag;
+      raptorFrenzyDirY = steerY / mag;
+      if (Math.abs(steerX) >= Math.abs(steerY)) {
+        player.facing = steerX < 0 ? 'left' : 'right';
+      } else {
+        player.facing = steerY < 0 ? 'up' : 'down';
+      }
+    }
+
+    const frenzySpeed = 7.6;
+    const fx = player.x + raptorFrenzyDirX * frenzySpeed;
+    const fy = player.y + raptorFrenzyDirY * frenzySpeed;
+    if (canMoveTo(fx, player.y, player.size)) player.x = fx;
+    if (canMoveTo(player.x, fy, player.size)) player.y = fy;
+
+    raptorTrail.push({ x: player.x, y: player.y, life: 16 });
+
+    const pBox = { x: player.x - 3, y: player.y - 3, w: player.size + 6, h: player.size + 6 };
+    enemies.forEach((enemy) => {
+      if (!enemy.alive || enemy.dormant || enemy.isAirborne || enemy.isOffscreen) return;
+      if (enemy.frenzyHitCooldown > 0) return;
+      if (rectsOverlap(pBox, { x: enemy.x, y: enemy.y, w: enemy.size, h: enemy.size })) {
+        enemy.frenzyHitCooldown = 24;
+        damageEnemy(enemy, raptorFrenzyDirX, raptorFrenzyDirY, false, 'raptor_frenzy', 1);
+      }
+    });
+  } else if (dash.timer > 0) {
     dash.timer--;
     player.isMoving = true;
     const dashSpeed = 9.8;
@@ -332,16 +549,17 @@ function updatePlayerMovementAndPickups() {
   if (greatswordPickup && !greatswordPickup.collected && getDistanceTo(greatswordPickup) < 30) {
     greatswordPickup.collected = true;
     hasGreatsword = true;
+    unlockSpecialAbility('greatsword');
     const swordIdx = unlockedWeapons.indexOf('sword');
     if (swordIdx !== -1) unlockedWeapons[swordIdx] = 'greatsword';
     else if (!unlockedWeapons.includes('greatsword')) unlockedWeapons.push('greatsword');
     equippedWeapon = 'greatsword';
     triggerAbilityUnlock({
       badge: 'ARMA LEGENDARIA OBTENIDA',
-      title: 'ESPADÓN DEL CAMPEÓN',
+      title: 'ESPADÓN + TORMENTA DE FILO [I]',
       color: '#f97316',
-      description: 'Reemplaza la espada de bronce con mayor alcance y ondas de aire.',
-      howToUse: 'PULSA [F] PARA CORTAR Y DISPARAR ONDAS DE AIRE',
+      description: 'Golpe directo: x2 de daño. Onda de aire: daño normal. Especial [I]: anillo cortante.',
+      howToUse: 'PULSA [J] PARA CORTAR O [I] PARA DESATAR LA TORMENTA DE FILO',
       subHint: 'Golpea al Campeón mientras embiste para romper su guardia de escudo.'
     });
   }
@@ -371,8 +589,92 @@ function updatePlayerMovementAndPickups() {
   }
 }
 
+function updateLivingEnergyAndKamehameha() {
+  if (hasLivingEnergy && player.hp < player.maxHp) {
+    livingEnergyRegenTimer++;
+    if (livingEnergyRegenTimer >= 420) {
+      livingEnergyRegenTimer = 0;
+      player.hp = Math.min(player.maxHp, player.hp + 1);
+      playSound('heal');
+      showMessage('Energía Viviente: +1 ♥ regenerado.', 130);
+    }
+  } else {
+    livingEnergyRegenTimer = 0;
+  }
+
+  if (!kamehameha.active) return;
+
+  kamehameha.timer--;
+  screenShakeTimer = 4;
+
+  const startX = player.x + player.size / 2;
+  const startY = player.y + player.size / 2;
+  const maxRange = 480;
+  let actualDist = maxRange;
+  const perpX = -kamehameha.dirY;
+  const perpY = kamehameha.dirX;
+  let brokeAnyBlock = false;
+
+  // Avanza paso a paso: detiene solo en el borde exterior y destruye al instante bloques interiores
+  for (let d = 16; d <= maxRange; d += 12) {
+    const tx = startX + kamehameha.dirX * d;
+    const ty = startY + kamehameha.dirY * d;
+    const col = Math.floor(tx / TILE_SIZE);
+    const row = Math.floor(ty / TILE_SIZE);
+
+    if (row <= 0 || row >= map.length - 1 || col <= 0 || col >= map[0].length - 1) {
+      actualDist = d;
+      break;
+    }
+
+    // Destruye al instante cualquier bloque interior dentro del ancho de la estela
+    [-16, 0, 16].forEach((offset) => {
+      const bx = tx + perpX * offset;
+      const by = ty + perpY * offset;
+      const bCol = Math.floor(bx / TILE_SIZE);
+      const bRow = Math.floor(by / TILE_SIZE);
+      if (destroyTileAt(bRow, bCol)) {
+        brokeAnyBlock = true;
+      }
+    });
+  }
+
+  if (brokeAnyBlock) {
+    playTone(170, 'sawtooth', 0.08, 0.12, 85);
+  }
+
+  kamehameha.endX = startX + kamehameha.dirX * actualDist;
+  kamehameha.endY = startY + kamehameha.dirY * actualDist;
+  kamehameha.targetBlock = null;
+
+  // Caja de impacto ancha de la ráfaga sobre enemigos (1 de daño cada 0.5s = 30 frames)
+  const beamThickness = 48;
+  const minX = Math.min(startX, kamehameha.endX) - beamThickness / 2;
+  const minY = Math.min(startY, kamehameha.endY) - beamThickness / 2;
+  const maxX = Math.max(startX, kamehameha.endX) + beamThickness / 2;
+  const maxY = Math.max(startY, kamehameha.endY) + beamThickness / 2;
+  const beamBox = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+
+  enemies.forEach((enemy) => {
+    if (!enemy.alive || enemy.dormant || enemy.isAirborne || enemy.isOffscreen) return;
+    if (enemy.kamehamehaHitCooldown > 0) return;
+    if (rectsOverlap(beamBox, { x: enemy.x, y: enemy.y, w: enemy.size, h: enemy.size })) {
+      enemy.kamehamehaHitCooldown = 30;
+      damageEnemy(enemy, kamehameha.dirX, kamehameha.dirY, false, 'kamehameha', 1);
+    }
+  });
+
+  if (kamehameha.timer <= 0) {
+    kamehameha.active = false;
+    kamehameha.targetBlock = null;
+  }
+}
+
 function updatePlayerCombatAndPulse() {
   if (hasColossusOrbit) {
+    if (orbitStones.length === 0) initOrbitStones();
+    if (!unlockedSpecials.includes('colossus')) unlockSpecialAbility('colossus');
+
     orbitStones.forEach((st) => {
       if (!st.active) {
         st.respawnTimer--;
@@ -390,7 +692,7 @@ function updatePlayerCombatAndPulse() {
         const sBox = { x: s.x - 5, y: s.y - 5, w: 10, h: 10 };
         if (rectsOverlap(sBox, eBox)) {
           orbitStones[s.index].active = false;
-          orbitStones[s.index].respawnTimer = 210;
+          orbitStones[s.index].respawnTimer = 420;
           enemy.orbitHitCooldown = 16;
 
           for (let k = 0; k < 6; k++) {
@@ -406,7 +708,7 @@ function updatePlayerCombatAndPulse() {
           const ecx = enemy.x + enemy.size / 2;
           const ecy = enemy.y + enemy.size / 2;
           const mag = Math.hypot(ecx - (player.x + player.size / 2), ecy - (player.y + player.size / 2)) || 1;
-          damageEnemy(enemy, (ecx - (player.x + player.size / 2)) / mag, (ecy - (player.y + player.size / 2)) / mag, false, 'orbit');
+          damageEnemy(enemy, (ecx - (player.x + player.size / 2)) / mag, (ecy - (player.y + player.size / 2)) / mag, false, 'orbit', 1);
           break;
         }
       }
@@ -415,12 +717,26 @@ function updatePlayerCombatAndPulse() {
 
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
+
+    if (p.kind === 'colossus_rock' && p.target && p.target.alive && !p.target.isAirborne) {
+      const tx = p.target.x + p.target.size / 2;
+      const ty = p.target.y + p.target.size / 2;
+      const dx = tx - (p.x + p.size / 2);
+      const dy = ty - (p.y + p.size / 2);
+      const mag = Math.hypot(dx, dy) || 1;
+      p.vx = p.vx * 0.85 + (dx / mag) * 8.5 * 0.15;
+      p.vy = p.vy * 0.85 + (dy / mag) * 8.5 * 0.15;
+    }
+
     p.x += p.vx; p.y += p.vy;
     if (p.life !== undefined) {
       p.life--;
       if (p.life <= 0) { projectiles.splice(i, 1); continue; }
     }
-    if (isSolid(p.x + p.size / 2, p.y + p.size / 2)) { projectiles.splice(i, 1); continue; }
+    if (p.kind !== 'colossus_rock' && isSolid(p.x + p.size / 2, p.y + p.size / 2)) {
+      projectiles.splice(i, 1);
+      continue;
+    }
 
     let hit = false;
     const pBox = { x: p.x, y: p.y, w: p.size, h: p.size };
@@ -429,7 +745,7 @@ function updatePlayerCombatAndPulse() {
       if (!enemy.alive || enemy.isAirborne) continue;
       if (rectsOverlap(pBox, { x: enemy.x, y: enemy.y, w: enemy.size, h: enemy.size })) {
         const mag = Math.hypot(p.vx, p.vy) || 1;
-        damageEnemy(enemy, p.vx / mag, p.vy / mag, false, p.kind || 'stone');
+        damageEnemy(enemy, p.vx / mag, p.vy / mag, false, p.kind || 'stone', 1);
         hit = true; break;
       }
     }
@@ -445,11 +761,13 @@ function updatePlayerCombatAndPulse() {
     if (player.facing === 'left') dirX = -1;
     if (player.facing === 'right') dirX = 1;
 
+    const meleeDamage = equippedWeapon === 'greatsword' ? 2 : 1;
+
     enemies.forEach((enemy, index) => {
       if (!enemy.alive || enemy.isAirborne || attack.hitEnemies.includes(index)) return;
       if (rectsOverlap(weaponBox, { x: enemy.x, y: enemy.y, w: enemy.size, h: enemy.size })) {
         attack.hitEnemies.push(index);
-        damageEnemy(enemy, dirX, dirY, false, equippedWeapon);
+        damageEnemy(enemy, dirX, dirY, false, equippedWeapon, meleeDamage);
       }
     });
     if (attack.timer <= 0) attack.active = false;
@@ -468,7 +786,8 @@ function updatePlayerCombatAndPulse() {
         }
         if ((enemy.type === 'raptor' || enemy.type === 'trex_boss' || enemy.type === 'colossus' ||
              enemy.type === 'mace_boss' || enemy.type === 'valkyrie_archer' ||
-             enemy.type === 'valkyrie_lancer' || enemy.type === 'greatsword_boss') &&
+             enemy.type === 'valkyrie_lancer' || enemy.type === 'greatsword_boss' ||
+             enemy.type === 'anomaly_architect') &&
             !enemy.dormant && !enemy.patternScanned) {
           enemy.patternScanned = true;
           playSound('clue');
@@ -486,12 +805,15 @@ function updatePlayerCombatAndPulse() {
             clueBoss.dormant = false;
             clueBoss.scanned = true;
             playSound('slam');
-            showMessage('¡ALERTA! El escaneo despertó al COLOSO DE BRONCE. ¡Derrótalo!', 260);
+            showMessage('¡ALERTA! El escaneo despertó al COLOSO DE RODAS. ¡Derrótalo!', 260);
           }
         } else if (currentEraIndex === 0 && era1Stage < 3) {
           showMessage('Una presencia titánica bloquea la señal. ¡Derrota al Velociraptor Alfa primero!', 190);
         } else if (currentEra.theme === 'colosseum' && colosseumStage < 3) {
           showMessage('La pista está bloqueada hasta derrotar a los campeones del Coliseo.', 180);
+        } else if (currentEraIndex === 3 && !era4ArchitectSpawned) {
+          const left = enemies.filter(e => e.alive && !e.isBoss).length;
+          showMessage(`Señal bloqueada: aún quedan ${left} entidades de falla en la dimensión.`, 190);
         } else {
           clue.revealed = true;
           showMessage('¡Objeto del presente detectado! Acércate para recogerlo.', 160);

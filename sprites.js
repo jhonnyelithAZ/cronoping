@@ -10,313 +10,417 @@ function drawPixelSprite(ctx, grid, palette, x, y, pixelSize = 2, flipX = false)
       ctx.fillRect(
         Math.round(x + drawCol * pixelSize),
         Math.round(y + row * pixelSize),
-        pixelSize,
-        pixelSize
+        Math.ceil(pixelSize),
+        Math.ceil(pixelSize)
       );
     }
   }
 }
 
+// Dibuja el sprite centrado horizontalmente y con los pies apoyados en la base de la hitbox
+function drawCenteredSprite(ctx, grid, palette, x, y, boxSize, pixelSize = 2, flipX = false, jumpZ = 0) {
+  const drawW = grid[0].length * pixelSize;
+  const drawH = grid.length * pixelSize;
+  const drawX = x + (boxSize - drawW) / 2;
+  const drawY = y + boxSize - drawH - jumpZ;
+  drawPixelSprite(ctx, grid, palette, drawX, drawY, pixelSize, flipX);
+}
+
 // ==========================================
-// PERSONAJE PRINCIPAL (VIAJERO DEL TIEMPO)
+// PERSONAJE PRINCIPAL (VIAJERO DEL TIEMPO - 16x16)
 // ==========================================
 const HERO_PALETTE = {
-  H: '#000000',
-  V: '#0f172a',
-  S: '#fed7aa',
-  J: '#3e2525',
-  C: '#f50000',
-  P: '#113361',
-  B: '#cfeee8'
+  O: '#0f172a', // Contorno
+  H: '#38bdf8', // Cabello luz
+  D: '#0284c7', // Cabello sombra
+  V: '#00f5d4', // Visor cian
+  S: '#fed7aa', // Piel
+  F: '#fDBA74', // Sombra piel
+  J: '#1e293b', // Chaqueta
+  L: '#334155', // Detalle chaqueta
+  C: '#b61313', // Núcleo / bufanda crono
+  P: '#475569', // Pantalón
+  B: '#0ea5e9'  // Botas
 };
 
 const HERO_DOWN_1 = [
-  '....HHHH....',
-  '...HHHHHH...',
-  '..HVVVVVVH..',
-  '..HSSSSSSH..',
-  '...SSSSSS...',
-  '..JJJCCJJJ..',
-  '.SJJJCCJJJS.',
-  '.S.JJCCJJ.S.',
-  '...PPPPPP...',
-  '...PP..PP...',
-  '..BB....BB..',
-  '............'
+  '.....OOOOOO.....',
+  '....OHHHHHHO....',
+  '...OHHDDDDHHO...',
+  '..OHVVVVVVVVHO..',
+  '..OHSSSSSSSSHO..',
+  '...OSSSSSSSSO...',
+  '...OOCCCCCCOO...',
+  '..OJJLCCCCLJJO..',
+  '.OSJJLCCCCLJJS0.',
+  '.OS.OJJJJJJO.SO.',
+  '....OPPPPPPO....',
+  '....OPP..PPO....',
+  '...OBBO..OBBO...',
+  '...OOOO..OOOO...',
+  '................',
+  '................'
 ];
 
 const HERO_DOWN_2 = [
-  '....HHHH....',
-  '...HHHHHH...',
-  '..HVVVVVVH..',
-  '..HSSSSSSH..',
-  '...SSSSSS...',
-  '..JJJCCJJJ..',
-  '.SJJJCCJJJS.',
-  '...JJJJJJ...',
-  '...PPPPPP...',
-  '....PP.PP...',
-  '....BB.BB...',
-  '............'
+  '................',
+  '.....OOOOOO.....',
+  '....OHHHHHHO....',
+  '...OHHDDDDHHO...',
+  '..OHVVVVVVVVHO..',
+  '..OHSSSSSSSSHO..',
+  '...OSSSSSSSSO...',
+  '...OOCCCCCCOO...',
+  '..OJJLCCCCLJJO..',
+  '.OSJJLCCCCLJJSO.',
+  '....OJJJJJJO....',
+  '....OPPPPPPO....',
+  '.....OPPOOP.....',
+  '.....OBB.BBO....',
+  '.....OOO.OOO....',
+  '................'
 ];
 
 const HERO_UP_1 = [
-  '....HHHH....',
-  '...HHHHHH...',
-  '..HHHHHHHH..',
-  '..HHHHHHHH..',
-  '...HHHHHH...',
-  '..JJJJJJJJ..',
-  '.SJJJCCJJJS.',
-  '.S.JJJJJJ.S.',
-  '...PPPPPP...',
-  '...PP..PP...',
-  '..BB....BB..',
-  '............'
+  '.....OOOOOO.....',
+  '....OHHHHHHO....',
+  '...OHHHHHHHHO...',
+  '..OHHHDDDDHHHO..',
+  '..OHHDDDDDDHHO..',
+  '...OOHHHHHHOO...',
+  '...OOCCCCCCOO...',
+  '..OJJCCCCCCJJO..',
+  '.OSJJCCCCCCJJSO.',
+  '.OS.OJJJJJJO.SO.',
+  '....OPPPPPPO....',
+  '....OPP..PPO....',
+  '...OBBO..OBBO...',
+  '...OOOO..OOOO...',
+  '................',
+  '................'
 ];
 
 const HERO_UP_2 = [
-  '....HHHH....',
-  '...HHHHHH...',
-  '..HHHHHHHH..',
-  '..HHHHHHHH..',
-  '...HHHHHH...',
-  '..JJJJJJJJ..',
-  '.SJJJCCJJJS.',
-  '...JJJJJJ...',
-  '...PPPPPP...',
-  '....PP.PP...',
-  '....BB.BB...',
-  '............'
+  '................',
+  '.....OOOOOO.....',
+  '....OHHHHHHO....',
+  '...OHHHHHHHHO...',
+  '..OHHHDDDDHHHO..',
+  '..OHHDDDDDDHHO..',
+  '...OOHHHHHHOO...',
+  '...OOCCCCCCOO...',
+  '..OJJCCCCCCJJO..',
+  '.OSJJCCCCCCJJSO.',
+  '....OJJJJJJO....',
+  '....OPPPPPPO....',
+  '.....OPPOOP.....',
+  '.....OBB.BBO....',
+  '.....OOO.OOO....',
+  '................'
 ];
 
 const HERO_SIDE_1 = [
-  '....HHHH....',
-  '...HHHHHH...',
-  '...HHVVVV...',
-  '...HSSSSS...',
-  '....SSSS....',
-  '...JJCCJJ...',
-  '...JJCCJJS..',
-  '...JJJJJJ...',
-  '....PPPP....',
-  '...PP..PP...',
-  '..BB....BB..',
-  '............'
+  '.....OOOOOO.....',
+  '....OHHHHHHO....',
+  '...OHHHDDDDHO...',
+  '...OHHVVVVVVO...',
+  '...OHSSSSSSFO...',
+  '....OSSSSSSO....',
+  '...OOCCCCCCOO...',
+  '...OJJCCCCJJO...',
+  '...OJJCCCCJJSO..',
+  '....OJJJJJJSO...',
+  '....OPPPPPPO....',
+  '....OPP..PPO....',
+  '...OBBO..OBBO...',
+  '...OOOO..OOOO...',
+  '................',
+  '................'
 ];
 
 const HERO_SIDE_2 = [
-  '....HHHH....',
-  '...HHHHHH...',
-  '...HHVVVV...',
-  '...HSSSSS...',
-  '....SSSS....',
-  '...JJCCJJ...',
-  '...JJCCJJ...',
-  '...JJJJJJ...',
-  '....PPPP....',
-  '....PPPP....',
-  '....BBBB....',
-  '............'
+  '................',
+  '.....OOOOOO.....',
+  '....OHHHHHHO....',
+  '...OHHHDDDDHO...',
+  '...OHHVVVVVVO...',
+  '...OHSSSSSSFO...',
+  '....OSSSSSSO....',
+  '...OOCCCCCCOO...',
+  '...OJJCCCCJJO...',
+  '...OJJCCCCJJO...',
+  '....OJJJJJJO....',
+  '....OPPPPPPO....',
+  '.....OPPPPO.....',
+  '.....OBBBBO.....',
+  '.....OOOOOO.....',
+  '................'
 ];
 
 // ==========================================
-// ENEMIGOS BASE (ERA 1 Y ERA 2)
+// ENEMIGOS BASE (ERA 1 Y ERA 2 - 16x16)
 // ==========================================
 const BEAST_PALETTE = {
+  O: '#0f172a',
   H: '#fef3c7',
-  B: '#7f1d1d',
+  C: '#d97706',
+  B: '#991b1b',
+  L: '#dc2626',
   D: '#450a0a',
   E: '#facc15',
   T: '#ffffff'
 };
 
 const BEAST_1 = [
-  '..HH....HH..',
-  '.HHBBBBBBHH.',
-  '.BBBBBBBBBB.',
-  'BBBEBBBBBEBB',
-  'BBBBBBBBBBBB',
-  'BBTTBBBBTTBB',
-  '.BBBBBBBBBB.',
-  '.DBB.BB.BBD.',
-  '..BB....BB..',
-  '.DD......DD.',
-  '............',
-  '............'
+  '..OOO......OOO..',
+  '.OHHCO....OCHHO.',
+  '.OHHCOOOOOOCHHO.',
+  '..OOBBLLLLBBOO..',
+  '.OBBLLLLLLLLBBO.',
+  'OBBEBBLLLLBBEBB0',
+  'OBBBBBLLLLBBBBBO',
+  'OBBTTOBBBBOTTBB0',
+  '.OBBBBBBBBBBBBO.',
+  '.ODBB.OOOO.BBDO.',
+  '..OBBO....OBBO..',
+  '.ODDDO....ODDDO.',
+  '.OOOOO....OOOOO.',
+  '................',
+  '................',
+  '................'
 ];
 
 const BEAST_2 = [
-  '..HH....HH..',
-  '.HHBBBBBBHH.',
-  '.BBBBBBBBBB.',
-  'BBBEBBBBBEBB',
-  'BBBBBBBBBBBB',
-  'BBTTBBBBTTBB',
-  '.BBBBBBBBBB.',
-  '..BB.BB.BB..',
-  '...BB..BB...',
-  '...DD..DD...',
-  '............',
-  '............'
+  '................',
+  '..OOO......OOO..',
+  '.OHHCO....OCHHO.',
+  '.OHHCOOOOOOCHHO.',
+  '..OOBBLLLLBBOO..',
+  '.OBBLLLLLLLLBBO.',
+  'OBBEBBLBLLBBEBBO',
+  'OBBBBBLLLLBBBBBO',
+  'OBBTTOBBBBOTTBB0',
+  '.OBBBBBBBBBBBBO.',
+  '..OBB.OOOO.BBO..',
+  '...OBBO..OBBO...',
+  '...ODDO..ODDO...',
+  '...OOOO..OOOO...',
+  '................',
+  '................'
 ];
 
 const GUARDIAN_PALETTE = {
-  G: '#d97706',
-  B: '#92400e',
+  O: '#0f172a',
+  G: '#f59e0b',
+  S: '#fef08a',
+  B: '#b45309',
+  D: '#78350f',
   E: '#ef4444',
-  S: '#fde68a',
-  D: '#451a03'
+  C: '#38bdf8'
 };
 
 const GUARDIAN_1 = [
-  '...GGGGGG...',
-  '..GSSSSSSG..',
-  '..GEEGGEEG..',
-  '..GGGGGGGG..',
-  '.BBGGGGGGGB.',
-  'SBBGGGGGGGBS',
-  'S.BGGGGGGGB.',
-  '...BBBBBB...',
-  '...BB..BB...',
-  '..DD....DD..',
-  '............',
-  '............'
+  '....OOOOOOOO....',
+  '...OGSSSSSSGO...',
+  '..OGGDDDDDDGGO..',
+  '..OGEEGGGGEEGO..',
+  '..OGGGGGGGGGGO..',
+  '.OOBBGGGGGGGBBO.',
+  'OSBBGGCCCCGGBBSO',
+  'OSOBGGCCCCGGBOSO',
+  'OO.OBBBBBBBBO.OO',
+  '...OBBBOOBBBO...',
+  '..ODDDO..ODDDO..',
+  '..OOOOO..OOOOO..',
+  '................',
+  '................',
+  '................',
+  '................'
 ];
 
 const GUARDIAN_2 = [
-  '...GGGGGG...',
-  '..GSSSSSSG..',
-  '..GEEGGEEG..',
-  '..GGGGGGGG..',
-  '.BBGGGGGGGB.',
-  '.BBGGGGGGGB.',
-  '...GGGGGG...',
-  '...BBBBBB...',
-  '....BB.BB...',
-  '....DD.DD...',
-  '............',
-  '............'
+  '................',
+  '....OOOOOOOO....',
+  '...OGSSSSSSGO...',
+  '..OGGDDDDDDGGO..',
+  '..OGEEGGGGEEGO..',
+  '..OGGGGGGGGGGO..',
+  '.OOBBGGGGGGGBBO.',
+  '.OBBGGCCCCGGBBO.',
+  '..OOBBBBBBBBOO..',
+  '...OBBBOOBBBO...',
+  '....ODDO.ODDO...',
+  '....OOOO.OOOO...',
+  '................',
+  '................',
+  '................',
+  '................'
 ];
 
 // ==========================================
-// JEFE 1 ERA 1: VELOCIRRAPTOR ALFA (16x16 Detallado)
+// JEFE 1 ERA 1: VELOCIRRAPTOR ALFA (20x16 Detallado)
 // ==========================================
 const RAPTOR_PALETTE = {
-  G: '#15803d',
+  O: '#0f172a',
+  G: '#16a34a',
   L: '#4ade80',
+  D: '#14532d',
   E: '#ef4444',
   T: '#ffffff',
   C: '#facc15',
-  D: '#14532d',
   S: '#f97316'
 };
 
 const RAPTOR_1 = [
-  '........SSSS....',
-  '.......SGGGGGG..',
-  '......GGGEGGGGG.',
-  '......GGGGGGGGGG',
-  '......GGGTTTTTT.',
-  '.....GGGGGGGG...',
-  '....GGGGLLGGG...',
-  '..GGGGGGLLLGGC..',
-  'GGGGGGGGLLGG.C..',
-  'DD..GGGGGGG.....',
-  '.....GG..GG.....',
-  '....GG....GG....',
-  '...CC......CC...',
-  '................',
-  '................',
-  '................'
+  '.........OOOOO......',
+  '........OSSSSSO.....',
+  '.......OSGGGGGGGO...',
+  '......OGGGEGGGGGGGO.',
+  '......OGGGGGGGGGGGGO',
+  '......OGGGTTTTTTTOO.',
+  '.....OGGGGGGGGGGO...',
+  '....OGGGGLLLLGGO....',
+  '..OOGGGGGLLLLGGCOO..',
+  'OOGGGGGGGLLLGG.OCOO.',
+  'ODD.OGGGGGGGGO..OO..',
+  'OO...OGG..OGGO......',
+  '....OGGO..OGGO......',
+  '...OCCO....OCCO.....',
+  '...OOOO....OOOO.....',
+  '....................'
 ];
 
 const RAPTOR_2 = [
-  '........SSSS....',
-  '.......SGGGGGG..',
-  '......GGGEGGGGG.',
-  '......GGGGGGGGGG',
-  '......GGGTTTTTT.',
-  '.....GGGGGGGG...',
-  '....GGGGLLGGG...',
-  '..GGGGGGLLLGGC..',
-  '.DGGGGGGLLGG.C..',
-  '....GGGGGGG.....',
-  '......GGGG......',
-  '.....GG..GG.....',
-  '.....CC..CC.....',
-  '................',
-  '................',
-  '................'
+  '....................',
+  '.........OOOOO......',
+  '........OSSSSSO.....',
+  '.......OSGGGGGGGO...',
+  '......OGGGEGGGGGGGO.',
+  '......OGGGGGGGGGGGGO',
+  '......OGGGTTTTTTTOO.',
+  '.....OGGGGGGGGGGO...',
+  '....OGGGGLLLLGGO....',
+  '..OOGGGGGLLLLGGCOO..',
+  'OOGGGGGGGLLLGG.OCOO.',
+  '.ODDOGGGGGGGGO..OO..',
+  '.....OGGGGOO........',
+  '....OGGO.OGGO.......',
+  '....OCCO.OCCO.......',
+  '....OOOO.OOOO.......'
 ];
 
 // ==========================================
-// JEFE 2 ERA 2: COLOSO DE BRONCE (16x16)
+// JEFE ERA 2: COLOSO DE RODAS (32x36 Estatua Gigante y Musculosa)
 // ==========================================
 const COLOSSUS_PALETTE = {
-  G: '#d97706',
-  B: '#92400e',
-  D: '#451a03',
-  S: '#fef08a',
-  E: '#00f5d4',
-  C: '#38bdf8'
+  O: '#0f172a', // Contorno oscuro
+  S: '#fef08a', // Brillo dorado / rayos solares / relieve muscular
+  G: '#f59e0b', // Bronce pulido
+  B: '#b45309', // Bronce medio
+  D: '#78350f', // Sombra profunda de músculos
+  E: '#00f5d4', // Ojos energía crono
+  C: '#38bdf8', // Venas de energía
+  T: '#dc2626', // Toga griega carmesí
+  R: '#991b1b', // Pliegues sombra toga
+  F: '#f97316', // Llama antorcha
+  Y: '#fef9c3'  // Núcleo llama
 };
 
 const COLOSSUS_1 = [
-  '....GGGGGGGG....',
-  '...GSSSSSSSSG...',
-  '..GGBBBBBBBBG...',
-  '..GBBEEBBEEBBG..',
-  '..GBBBBBBBBBBG..',
-  '.DGGGGGGGGGGGGD.',
-  'DDGBBBCCCCBBBGDD',
-  'DDGBBCCCCCCBBGDD',
-  'DDGGGGGGGGGGGGDD',
-  'DD.BBBBBBBBBB.DD',
-  'SS.BBBB..BBBB.SS',
-  '...DDDD..DDDD...',
-  '..GGGG....GGGG..',
-  '..DDDD....DDDD..',
-  '................',
-  '................'
+  '...OOOO.........................',
+  '..OYYYYO.......OO...OO...OO.....',
+  '.OYYYYYYO.....OSSO..OO..OSSO....',
+  '.OFFYYYYO....O.OOGGGGGGGGOO.O...',
+  '..OFFFFO....OSSOOGSSSSSSGOOSSO..',
+  '...OOOO......OOOGBBBBBBBBGOOO...',
+  '...OGGO......O.OGEEBBBBEEGO.O...',
+  '..OGSSGO.......OGBBBBBBBBGO.....',
+  '..OGBBGO.......OGBDDDDDDBGO.....',
+  '..OGBBGO........OODDDDDDOO......',
+  '.OOGBBGOO.....OOOGGBBBBGGGOOO...',
+  'OGGGBBBGGO..OOGGGSSSSSSSSGGGOO..',
+  'OGBBSSBBGGOOGGGBBSSSSSSSSBBGGGO.',
+  '.OOBBBBBOOGGBBBBSSDDDDDDSSBBBBGO',
+  '...OOBBBOOGBBBBDDDDDDDDDDDDBBBBO',
+  '.....OOOO.OGBBSSDDDDDDDDSSBBBBGO',
+  '..........OGBBDDDDDDDDDDDDBBBBO.',
+  '..........OOBBSSDDDDDDDDSSBBGO..',
+  '...........OOBBDDDDDDDDDDBBGO...',
+  '...........OOGGGGGGGGGGGGGGO....',
+  '..........OOTTTTTTTTTTTTTTTOO...',
+  '.........OOTTTTRRRRRRRRTTTTOO...',
+  '.........OTTTTRRRRRRRRRRTTTTO...',
+  '........OOTTTTRRROOOOOORRRTTTOO.',
+  '........OGGBBBRRO......ORRGBBBGO',
+  '.......OGGBBBBBO........OBBBBBGO',
+  '.......OGGDDDDGO........OGDDDDGO',
+  '......OGGBBBBBO..........OBBBBBO',
+  '......OGGBBBDDO..........ODDBBBO',
+  '......OGGBBBDO............ODBBBO',
+  '.......OGBBDO..............ODBBO',
+  '.......OGGGGO.............OGGGGO',
+  '......OSSSSSSO...........OSSSSSO',
+  '.....OGGBBBBBGO.........OGGBBBBO',
+  '....ODDDDDDDDDO.........ODDDDDDO',
+  '....OOOOOOOOOOO.........OOOOOOOO'
 ];
 
 const COLOSSUS_2 = [
-  '................',
-  '....GGGGGGGG....',
-  '...GSSSSSSSSG...',
-  '..GGBBBBBBBBG...',
-  '..GBBEEBBEEBBG..',
-  '..GBBBBBBBBBBG..',
-  '.DGGGGGGGGGGGGD.',
-  'DDGBBBCCCCBBBGDD',
-  'DDGBBCCCCCCBBGDD',
-  'DDGGGGGGGGGGGGDD',
-  'SS.BBBBBBBBBB.SS',
-  '...DDDD..DDDD...',
-  '...GGGG..GGGG...',
-  '...DDDD..DDDD...',
-  '................',
-  '................'
+  '..OOOO..........................',
+  '.OYYYYO........OO...OO...OO.....',
+  'OYYYYYYO......OSSO..OO..OSSO....',
+  'OYYYYFFO.....O.OOGGGGGGGGOO.O...',
+  '.OFFFFO.....OSSOOGSSSSSSGOOSSO..',
+  '..OOOO.......OOOGBBBBBBBBGOOO...',
+  '..OGGO.......O.OGEEBBBBEEGO.O...',
+  '.OGSSGO........OGBBBBBBBBGO.....',
+  '.OGBBGO........OGBDDDDDDBGO.....',
+  '.OGBBGO.........OODDDDDDOO......',
+  'OOGBBGOO......OOOGGBBBBGGGOOO...',
+  'GGGBBBGGO...OOGGGSSSSSSSSGGGOO..',
+  'GBBSSBBGGO.OGGGBBSSSSSSSSBBGGGO.',
+  'OOBBBBBOO.GGBBBBSSDDDDDDSSBBBBGO',
+  '..OOBBBOO.GBBBBDDDDDDDDDDDDBBBBO',
+  '....OOOO..OGBBSSDDDDDDDDSSBBBBGO',
+  '..........OGBBDDDDDDDDDDDDBBBBO.',
+  '..........OOBBSSDDDDDDDDSSBBGO..',
+  '...........OOBBDDDDDDDDDDBBGO...',
+  '...........OOGGGGGGGGGGGGGGO....',
+  '..........OOTTTTTTTTTTTTTTTOO...',
+  '.........OOTTTTRRRRRRRRTTTTOO...',
+  '.........OTTTTRRRRRRRRRRTTTTO...',
+  '........OOTTTTRRROOOOOORRRTTTOO.',
+  '........OGGBBBRRO......ORRGBBBGO',
+  '.......OGGBBBBBO........OBBBBBGO',
+  '.......OGGDDDDGO........OGDDDDGO',
+  '.......OGGBBBBO..........OBBBBBO',
+  '.......OGGBBDDO..........ODDBBBO',
+  '.......OGGBBDO............ODBBBO',
+  '........OGBDO..............ODBBO',
+  '........OGGGO.............OGGGGO',
+  '.......OSSSSSO...........OSSSSSO',
+  '......OGGBBBBGO.........OGGBBBBO',
+  '.....ODDDDDDDDO.........ODDDDDDO',
+  '.....OOOOOOOOOO.........OOOOOOOO'
 ];
 
 // ==========================================
-// VARIANTES DE ENEMIGOS COMUNES (ERA 1 Y ERA 2)
+// VARIANTES DE ENEMIGOS COMUNES (16x16)
 // ==========================================
-const STALKER_PALETTE = { P: '#7e22ce', L: '#a855f7', E: '#facc15', C: '#1e1b4b' };
+const STALKER_PALETTE = { O: '#0f172a', P: '#7e22ce', L: '#c084fc', E: '#facc15', C: '#38bdf8' };
 const STALKER_1 = [
-  '................',
-  '....PPPPPP......',
-  '...PPLLLPPP.....',
-  '..PPLPEEPPPP....',
-  '..PPPPPPPPPP....',
-  '...PPPPPPPP.....',
-  '..PP.PPPP.PP....',
-  '.PP..PPPP..PP...',
-  '.....PPPP.......',
-  '....PP..PP......',
-  '...PP....PP.....',
-  '..CC......CC....',
+  '....OOOOOOOO....',
+  '...OPPLLLLPP0...',
+  '..OPPLPEEPPPPO..',
+  '..OPPPPPPPPPPO..',
+  '...OPPPPPPPPO...',
+  '..OPPOPPPPOPPO..',
+  '.OPPO.OPPPO.OPPO',
+  'OOOO..OPPPO..OOO',
+  '.....OPPPPPO....',
+  '....OPPO.OPPO...',
+  '...OCCO...OCCO..',
+  '...OOOO...OOOO..',
   '................',
   '................',
   '................',
@@ -324,35 +428,35 @@ const STALKER_1 = [
 ];
 const STALKER_2 = [
   '................',
-  '.....PPPPPP.....',
-  '....PPLLLPPP....',
-  '...PPLPEEPPPP...',
-  '...PPPPPPPPPP...',
-  '....PPPPPPPP....',
-  '...PP.PPPP.PP...',
-  '..PP..PPPP..PP..',
-  '......PPPP......',
-  '.....PP..PP.....',
-  '....CC....CC....',
-  '................',
+  '....OOOOOOOO....',
+  '...OPPLLLLPP0...',
+  '..OPPLPEEPPPPO..',
+  '..OPPPPPPPPPPO..',
+  '...OPPPPPPPPO...',
+  '..OPPOPPPPOPPO..',
+  '.OPPO.OPPPO.OPPO',
+  '......OPPPO.....',
+  '.....OPPOOPPO...',
+  '....OCCO..OCCO..',
+  '....OOOO..OOOO..',
   '................',
   '................',
   '................',
   '................'
 ];
 
-const HOPPER_PALETTE = { G: '#0d9488', L: '#2dd4bf', O: '#f97316', E: '#fef08a' };
+const HOPPER_PALETTE = { O: '#0f172a', G: '#0d9488', L: '#2dd4bf', F: '#f97316', E: '#fef08a' };
 const HOPPER_1 = [
   '................',
+  '...OOOO..OOOO...',
+  '..OGEEG..GEEGO..',
+  '..OGGGGGGGGGGO..',
+  '.OGGLLLLLLLLGGO.',
+  '.OGGFFFFFFFFGGO.',
+  'OGGG.OGGGGO.GGGO',
+  'OGGO.OGGGGO.OGGO',
+  'OOOO........OOOO',
   '................',
-  '....GG....GG....',
-  '...GEEG..GEEG...',
-  '...GGGGGGGGGG...',
-  '..GGLLLLLLLLGG..',
-  '..GGOOOOOOOOGG..',
-  '.GGG.GGGGGG.GGG.',
-  '.GG..GGGGGG..GG.',
-  'GGG..........GGG',
   '................',
   '................',
   '................',
@@ -361,16 +465,16 @@ const HOPPER_1 = [
   '................'
 ];
 const HOPPER_2 = [
-  '....GG....GG....',
-  '...GEEG..GEEG...',
-  '...GGGGGGGGGG...',
-  '..GGLLLLLLLLGG..',
-  '..GGOOOOOOOOGG..',
-  '...GGGGGGGGGG...',
-  '....GG....GG....',
-  '...GG......GG...',
-  '..GG........GG..',
-  '................',
+  '...OOOO..OOOO...',
+  '..OGEEG..GEEGO..',
+  '..OGGGGGGGGGGO..',
+  '.OGGLLLLLLLLGGO.',
+  '.OGGFFFFFFFFGGO.',
+  '..OOGGGGGGGGOO..',
+  '...OGGO..OGGO...',
+  '..OGGO....OGGO..',
+  '.OGGO......OGGO.',
+  '.OOOO......OOOO.',
   '................',
   '................',
   '................',
@@ -379,19 +483,19 @@ const HOPPER_2 = [
   '................'
 ];
 
-const SCARAB_PALETTE = { G: '#eab308', B: '#1d4ed8', L: '#60a5fa', D: '#713f12' };
+const SCARAB_PALETTE = { O: '#0f172a', G: '#eab308', B: '#1d4ed8', L: '#60a5fa', D: '#713f12' };
 const SCARAB_1 = [
-  '................',
-  '....DD....DD....',
-  '.....GGGGGG.....',
-  '...GGBBBBBBGG...',
-  '..GGBLLLLLLBGG..',
-  '.DDGBBBBBBBBGDD.',
-  '..GGBLLLLLLBGG..',
-  '.DD.GGGGGGGG.DD.',
-  '.....GG..GG.....',
-  '....DD....DD....',
-  '................',
+  '....OOO..OOO....',
+  '...ODDDOODDDO...',
+  '....OGGGGGGO....',
+  '..OOGBBBBBBGOO..',
+  '.ODGGBLLLLBGGDO.',
+  'OODGGBBBBBBGGDOO',
+  '.ODGGBLLLLBGGDO.',
+  '.OOD.OGGGGO.DOO.',
+  '.....OGGOOGGO...',
+  '....ODDDOODDDO..',
+  '....OOOO.OOOOO..',
   '................',
   '................',
   '................',
@@ -400,15 +504,15 @@ const SCARAB_1 = [
 ];
 const SCARAB_2 = [
   '................',
-  '...DD......DD...',
-  '.....GGGGGG.....',
-  '...GGBBBBBBGG...',
-  '.DDGBLLLLLLBGDD.',
-  '..GGBBBBBBBBGG..',
-  '.DDGBLLLLLLBGDD.',
-  '....GGGGGGGG....',
-  '....DD....DD....',
-  '................',
+  '...OOOO..OOOO...',
+  '....OGGGGGGO....',
+  '..OOGBBBBBBGOO..',
+  'OODGGBLLLLBGGDOO',
+  '.ODGGBBBBBBGGDO.',
+  'OODGGBLLLLBGGDOO',
+  '....OGGGGGGO....',
+  '....ODDOODDO....',
+  '....OOOOOOOO....',
   '................',
   '................',
   '................',
@@ -417,39 +521,39 @@ const SCARAB_2 = [
   '................'
 ];
 
-const CUSTODIAN_PALETTE = { R: '#991b1b', L: '#ef4444', G: '#fbbf24', E: '#38bdf8' };
+const CUSTODIAN_PALETTE = { O: '#0f172a', R: '#991b1b', L: '#ef4444', G: '#fbbf24', E: '#00f5d4' };
 const CUSTODIAN_1 = [
-  '.....GGGGGG.....',
-  '....GGEGGEGG....',
-  '....GGGGGGGG....',
-  '...RRRRRRRRRR...',
-  '..RRLLLLLLLLRR..',
-  '..RRRRRRRRRRRR..',
-  '...RRRRRRRRRR...',
-  '...RR.RRRR.RR...',
-  '....RRRRRRRR....',
-  '.....RRRRRR.....',
-  '......RRRR......',
-  '.......RR.......',
-  '................',
+  '....OOOOOOOO....',
+  '...OGGGGGGGGO...',
+  '...OGGEGGEGGO...',
+  '...OGGGGGGGGO...',
+  '..ORRRRRRRRRRO..',
+  '.ORRLLLLLLLLRRO.',
+  '.ORRRRRRRRRRRRO.',
+  '..ORROORRRROORO.',
+  '...ORRRRRRRRO...',
+  '....ORRRRRRO....',
+  '.....ORRRRO.....',
+  '......ORRO......',
+  '.......OO.......',
   '................',
   '................',
   '................'
 ];
 const CUSTODIAN_2 = [
-  '.....GGGGGG.....',
-  '....GGEGGEGG....',
-  '....GGGGGGGG....',
-  '...RRRRRRRRRR...',
-  '..RRLLLLLLLLRR..',
-  '..RRRRRRRRRRRR..',
-  '...RRRRRRRRRR...',
-  '....RRRRRRRR....',
-  '.....RRRRRR.....',
-  '......RRRR......',
-  '.....RR..RR.....',
   '................',
-  '................',
+  '....OOOOOOOO....',
+  '...OGGGGGGGGO...',
+  '...OGGEGGEGGO...',
+  '...OGGGGGGGGO...',
+  '..ORRRRRRRRRRO..',
+  '.ORRLLLLLLLLRRO.',
+  '.ORRRRRRRRRRRRO.',
+  '...ORRRRRRRRO...',
+  '....ORRRRRRO....',
+  '.....ORRRRO.....',
+  '....ORROORRO....',
+  '....OOO..OOO....',
   '................',
   '................',
   '................'
@@ -458,444 +562,589 @@ const CUSTODIAN_2 = [
 // ==========================================
 // ERA 3: GLADIADORES Y JEFES DEL COLISEO
 // ==========================================
-const KNIGHT_RED_PALETTE = { H: '#94a3b8', S: '#e2e8f0', R: '#dc2626', D: '#7f1d1d', E: '#1e293b', L: '#78350f' };
-const KNIGHT_BLUE_PALETTE = { H: '#94a3b8', S: '#e2e8f0', R: '#2563eb', D: '#1e3a8a', E: '#1e293b', L: '#78350f' };
+const KNIGHT_RED_PALETTE = { O: '#0f172a', H: '#94a3b8', S: '#f8fafc', R: '#dc2626', D: '#7f1d1d', E: '#1e293b', L: '#d97706' };
+const KNIGHT_BLUE_PALETTE = { O: '#0f172a', H: '#94a3b8', S: '#f8fafc', R: '#2563eb', D: '#1e3a8a', E: '#1e293b', L: '#d97706' };
 
 const KNIGHT_1 = [
-  '.....HHHHHH.....',
-  '....HSSSSSSH....',
-  '....HHEEEHHH....',
-  '.....HHHHHH.....',
-  '...RRRRRRRRRR...',
-  '..DRRRRRRRRRRD..',
-  '..DRR.RRRR.RRD..',
-  '..LL..RRRR..LL..',
+  '.....OOOOOO.....',
+  '....ORRRRRRO....',
+  '...OHSSSSSSHO...',
+  '...OHHEEEHHHO...',
+  '....OHHHHHHO....',
+  '..OORRRRRRRROO..',
+  '.ODRRRRRRRRRRDO.',
+  '.ODROLLLLLLORDO.',
+  '.OLLO.RRRR.OLLO.',
   '......RRRR......',
-  '.....DD..DD.....',
-  '....HH....HH....',
-  '...LL......LL...',
-  '................',
+  '....ODDDOODDDO..',
+  '...OHHHO..OHHHO.',
+  '...OOOOO..OOOOO.',
   '................',
   '................',
   '................'
 ];
 
 const KNIGHT_2 = [
-  '.....HHHHHH.....',
-  '....HSSSSSSH....',
-  '....HHEEEHHH....',
-  '.....HHHHHH.....',
-  '...RRRRRRRRRR...',
-  '..DRRRRRRRRRRD..',
-  '.DRR..RRRR..RRD.',
-  '.LL...RRRR...LL.',
+  '................',
+  '.....OOOOOO.....',
+  '....ORRRRRRO....',
+  '...OHSSSSSSHO...',
+  '...OHHEEEHHHO...',
+  '....OHHHHHHO....',
+  '..OORRRRRRRROO..',
+  '.ODRRRRRRRRRRDO.',
+  '.ODROLLLLLLORDO.',
   '......RRRR......',
-  '....DD....DD....',
-  '...HH......HH...',
-  '................',
-  '................',
+  '....ODDDOODDDO..',
+  '....OHHO..OHHO..',
+  '....OOOO..OOOO..',
   '................',
   '................',
   '................'
 ];
 
-const MACE_BOSS_PALETTE = { H: '#475569', S: '#94a3b8', G: '#eab308', E: '#ef4444', L: '#78350f', B: '#1e293b' };
+// JEFE 1 ERA 3: VERDUGO DE LA MAZA (18x18)
+const MACE_BOSS_PALETTE = { O: '#0f172a', H: '#475569', S: '#cbd5e1', G: '#f59e0b', E: '#ef4444', L: '#92400e', B: '#1e293b' };
 const MACE_BOSS_1 = [
-  '.....HHHHHH.....',
-  '....HGGGGGGH....',
-  '....HHEEEHHH....',
-  '.....HHHHHH.....',
-  '..SSSSSSSSSSSS..',
-  '.BSSSSSSSSSSSSB.',
-  '.BSS.GGGGGG.SSB.',
-  '.LL..BBBBBB..LL.',
-  '.....BBBBBB.....',
-  '....SS....SS....',
-  '...HH......HH...',
-  '..LL........LL..',
-  '................',
-  '................',
-  '................',
-  '................'
+  '.....OOOOOOOO.....',
+  '....OHGGGGGGHO....',
+  '...OHGSSSSSSGHO...',
+  '...OHHEEEEEEHHO...',
+  '....OHHHHHHHHO....',
+  '.OOSSSSSSSSSSSSOO.',
+  'OBSSSSSSSSSSSSSSBO',
+  'OBSSO.GGGGGG.OSSBO',
+  'OLLLO.BBBBBB.OLLLO',
+  '......BBBBBB......',
+  '....OSSSSOSSSSO...',
+  '...OHHHHO.OHHHHO..',
+  '..OLLLLLO.OLLLLLO.',
+  '..OOOOOOO.OOOOOOO.',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
 ];
 const MACE_BOSS_2 = [
-  '.....HHHHHH.....',
-  '....HGGGGGGH....',
-  '....HHEEEHHH....',
-  '.....HHHHHH.....',
-  '..SSSSSSSSSSSS..',
-  '.BSSSSSSSSSSSSB.',
-  '..SS.GGGGGG.SS..',
-  '..LL.BBBBBB.LL..',
-  '.....BBBBBB.....',
-  '.....SS..SS.....',
-  '....HH....HH....',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................'
+  '..................',
+  '.....OOOOOOOO.....',
+  '....OHGGGGGGHO....',
+  '...OHGSSSSSSGHO...',
+  '...OHHEEEEEEHHO...',
+  '....OHHHHHHHHO....',
+  '.OOSSSSSSSSSSSSOO.',
+  'OBSSSSSSSSSSSSSSBO',
+  '.OSSO.GGGGGG.OSSO.',
+  '.OLLO.BBBBBB.OLLO.',
+  '......BBBBBB......',
+  '.....OSSO.OSSO....',
+  '....OHHHO.OHHHO...',
+  '....OOOOO.OOOOO...',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
 ];
 
-const ARCHER_PALETTE = { H: '#facc15', S: '#fde047', F: '#fed7aa', G: '#15803d', L: '#22c55e', E: '#0284c7', B: '#78350f' };
+// JEFE 2A ERA 3: ARQUERA (16x16)
+const ARCHER_PALETTE = { O: '#0f172a', H: '#facc15', S: '#fef08a', F: '#fed7aa', G: '#15803d', L: '#4ade80', E: '#0284c7', B: '#78350f' };
 const ARCHER_1 = [
-  '.....HHHHHH.....',
-  '....HFFFFFFH....',
-  '...HHFEFFEHHH...',
-  '...HHFFFFFFHH...',
-  '..HH.GGGGGG.HH..',
-  '..H.GLLLLLLG.H..',
-  '....GGGGGGGG....',
-  '.....GGGGGG.....',
-  '....GG....GG....',
-  '...BB......BB...',
-  '................',
-  '................',
+  '....OOOOOOOO....',
+  '...OHSSSSSSHO...',
+  '..OHHFFFFFFHHO..',
+  '..OHHFEFFEHHHO..',
+  '..OHHFFFFFFHHO..',
+  '.OHHOOGGGGOOHHO.',
+  '.OH.OGLLLLGO.HO.',
+  '.OO.OGGGGGGO.OO.',
+  '....OGGGGGGO....',
+  '....OGGOOGGO....',
+  '...OBBO..OBBO...',
+  '...OOOO..OOOO...',
   '................',
   '................',
   '................',
   '................'
 ];
 const ARCHER_2 = [
-  '.....HHHHHH.....',
-  '....HFFFFFFH....',
-  '...HHFEFFEHHH...',
-  '...HHFFFFFFHH...',
-  '..HH.GGGGGG.HH..',
-  '.HH.GLLLLLLG.HH.',
-  '....GGGGGGGG....',
-  '.....GGGGGG.....',
-  '.....GG..GG.....',
-  '....BB....BB....',
   '................',
-  '................',
+  '....OOOOOOOO....',
+  '...OHSSSSSSHO...',
+  '..OHHFFFFFFHHO..',
+  '..OHHFEFFEHHHO..',
+  '..OHHFFFFFFHHO..',
+  '.OHHOOGGGGOOHHO.',
+  'OHH.OGLLLLGO.HHO',
+  '....OGGGGGGO....',
+  '.....OGGOOG.....',
+  '....OBBO.OBBO...',
+  '....OOOO.OOOO...',
   '................',
   '................',
   '................',
   '................'
 ];
 
-const LANCER_PALETTE = { H: '#e2e8f0', S: '#f8fafc', F: '#fed7aa', R: '#be123c', L: '#fb7185', E: '#eab308', B: '#334155' };
+// JEFE 2B ERA 3: LANCERA (16x16)
+const LANCER_PALETTE = { O: '#0f172a', H: '#cbd5e1', S: '#f8fafc', F: '#fed7aa', R: '#be123c', L: '#fb7185', E: '#eab308', B: '#334155' };
 const LANCER_1 = [
-  '.....HHHHHH.....',
-  '....HFFFFFFH....',
-  '...HHFEFFEHHH...',
-  '...HHFFFFFFHH...',
-  '..HH.RRRRRR.HH..',
-  '..H.RLLLLLLR.H..',
-  '....RRRRRRRR....',
-  '.....RRRRRR.....',
-  '....RR....RR....',
-  '...BB......BB...',
-  '................',
-  '................',
+  '....OOOOOOOO....',
+  '...OHSSSSSSHO...',
+  '..OHHFFFFFFHHO..',
+  '..OHHFEFFEHHHO..',
+  '..OHHFFFFFFHHO..',
+  '.OHHOORRRROOHHO.',
+  '.OH.ORLLLLRO.HO.',
+  '.OO.ORRRRRRO.OO.',
+  '....ORRRRRRO....',
+  '....ORROORRO....',
+  '...OBBO..OBBO...',
+  '...OOOO..OOOO...',
   '................',
   '................',
   '................',
   '................'
 ];
 const LANCER_2 = [
-  '.....HHHHHH.....',
-  '....HFFFFFFH....',
-  '...HHFEFFEHHH...',
-  '...HHFFFFFFHH...',
-  '..HH.RRRRRR.HH..',
-  '.HH.RLLLLLLR.HH.',
-  '....RRRRRRRR....',
-  '.....RRRRRR.....',
-  '.....RR..RR.....',
-  '....BB....BB....',
   '................',
-  '................',
+  '....OOOOOOOO....',
+  '...OHSSSSSSHO...',
+  '..OHHFFFFFFHHO..',
+  '..OHHFEFFEHHHO..',
+  '..OHHFFFFFFHHO..',
+  '.OHHOORRRROOHHO.',
+  'OHH.ORLLLLRO.HHO',
+  '....ORRRRRRO....',
+  '.....ORROOR.....',
+  '....OBBO.OBBO...',
+  '....OOOO.OOOO...',
   '................',
   '................',
   '................',
   '................'
 ];
 
-// CAMPEÓN DEL COLISEO - FASE 1 (Armadura pesada con capa y hombreras con púas)
-const GREATSWORD_PALETTE = { A: '#0f172a', S: '#64748b', G: '#f97316', E: '#ef4444', M: '#e2e8f0', C: '#991b1b' };
+// CAMPEÓN DEL COLISEO - FASE 1 (20x18 Armadura pesada y capa carmesí)
+const GREATSWORD_PALETTE = { O: '#0f172a', A: '#1e293b', S: '#94a3b8', G: '#f97316', E: '#ef4444', M: '#f8fafc', C: '#991b1b' };
 const GREATSWORD_1 = [
-  '.....GGGGGG.....',
-  '....AAAAAAAA....',
-  '...AAEEAAEEAA...',
-  '.M..AAAAAAAA..M.',
-  'MMAAAAAAAAAAAAMM',
-  'CCASSSSSSSSSSACC',
-  'CCASGGGGGGGGSACC',
-  'CC.AAAAAAAAAA.CC',
-  'C..AAAAGGGAAA..C',
-  '....AAA..AAA....',
-  '...SSS....SSS...',
-  '..AAA......AAA..',
-  '................',
-  '................',
-  '................',
-  '................'
+  '......OOOOOOOO......',
+  '.....OGGGGGGGGO.....',
+  '....OAAAAAAAAAO.....',
+  '...OAAEEAAEEAAAO....',
+  '.OO.OAAAAAAAAAO.OO..',
+  'OMMOOAAAAAAAAAOOMMO.',
+  'OCCASSSSSSSSSSSACCO.',
+  'OCCASGGGGGGGGGGSACCO',
+  'OCCO.AAAAAAAAAA.OCCO',
+  'OCO..AAAAGGGAAA..OCO',
+  'OO...OAAAOOAAAO...OO',
+  '....OSSSSOOSSSSO....',
+  '...OAAAAO..OAAAAO...',
+  '...OOOOOO..OOOOOO...',
+  '....................',
+  '....................',
+  '....................',
+  '....................'
 ];
 const GREATSWORD_2 = [
-  '.....GGGGGG.....',
-  '....AAAAAAAA....',
-  '...AAEEAAEEAA...',
-  '.M..AAAAAAAA..M.',
-  'MMAAAAAAAAAAAAMM',
-  'CCASSSSSSSSSSACC',
-  'CCASGGGGGGGGSACC',
-  'CC.AAAAAAAAAA.CC',
-  '...AAAAGGGAAA...',
-  '.....AA..AA.....',
-  '....SSS..SSS....',
-  '...AAA....AAA...',
-  '................',
-  '................',
-  '................',
-  '................'
+  '....................',
+  '......OOOOOOOO......',
+  '.....OGGGGGGGGO.....',
+  '....OAAAAAAAAAO.....',
+  '...OAAEEAAEEAAAO....',
+  '.OO.OAAAAAAAAAO.OO..',
+  'OMMOOAAAAAAAAAOOMMO.',
+  'OCCASSSSSSSSSSSACCO.',
+  'OCCASGGGGGGGGGGSACCO',
+  'OCCO.AAAAAAAAAA.OCCO',
+  'OO...AAAAGGGAAA...OO',
+  '.....OAAO..OAAO.....',
+  '....OSSSO..OSSSO....',
+  '....OAAAO..OAAAO....',
+  '....OOOOO..OOOOO....',
+  '....................',
+  '....................',
+  '....................'
 ];
 
-// CAMPEÓN DEL COLISEO - FASES 2 Y 3 (Sin armadura, torso desnudo, cinta roja y grebas)
-const CHAMPION_BARE_PALETTE = { H: '#1e293b', F: '#fed7aa', S: '#f59e0b', R: '#dc2626', E: '#ef4444', B: '#475569' };
+// CAMPEÓN DEL COLISEO - FASES 2 Y 3 (20x18 Sin armadura)
+const CHAMPION_BARE_PALETTE = { O: '#0f172a', H: '#1e293b', F: '#fed7aa', D: '#fdba74', S: '#f59e0b', R: '#dc2626', E: '#ef4444', B: '#475569' };
 const CHAMPION_BARE_1 = [
-  '.....HHHHHH.....',
-  '....HFFFFFFH....',
-  '....RFEEEEFR....',
-  '.....FFFFFF.....',
-  '...FFFFFFFFFF...',
-  '..SFFFFFFFFFFS..',
-  '..S.FFFFFFFF.S..',
-  '....RRRRRRRR....',
-  '....RRRRRRRR....',
-  '....FF....FF....',
-  '...BB......BB...',
-  '..BB........BB..',
-  '................',
-  '................',
-  '................',
-  '................'
+  '......OOOOOOOO......',
+  '.....OHHHHHHHHO.....',
+  '....OHFFFFFFFFHO....',
+  '....ORFEEEEEEFRO....',
+  '.....OFFFFFFFFO.....',
+  '...OOFFFFFFFFFFOO...',
+  '..OSFFFFDDDDFFFFSO..',
+  '..OSO.FFFFFFFF.OSO..',
+  '....OORRRRRRRROO....',
+  '....ORRRRRRRRRRO....',
+  '....OFFFOOOOFFFO....',
+  '...OBBBBO..OBBBBO...',
+  '..OBBBBBO..OBBBBBO..',
+  '..OOOOOOO..OOOOOOO..',
+  '....................',
+  '....................',
+  '....................',
+  '....................'
 ];
 const CHAMPION_BARE_2 = [
-  '.....HHHHHH.....',
-  '....HFFFFFFH....',
-  '....RFEEEEFR....',
-  '.....FFFFFF.....',
-  '...FFFFFFFFFF...',
-  '.S..FFFFFFFF..S.',
-  '....FFFFFFFF....',
-  '....RRRRRRRR....',
-  '....RRRRRRRR....',
-  '.....FF..FF.....',
-  '....BB....BB....',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................'
+  '....................',
+  '......OOOOOOOO......',
+  '.....OHHHHHHHHO.....',
+  '....OHFFFFFFFFHO....',
+  '....ORFEEEEEEFRO....',
+  '.....OFFFFFFFFO.....',
+  '...OOFFFFFFFFFFOO...',
+  '.OSSO.FFFFFFFF.OSSO.',
+  '....OORRRRRRRROO....',
+  '....ORRRRRRRRRRO....',
+  '.....OFFO..OFFO.....',
+  '....OBBBO..OBBBO....',
+  '....OOOOO..OOOOO....',
+  '....................',
+  '....................',
+  '....................',
+  '....................',
+  '....................'
 ];
 
-// CABALLOS DEL CARRO DE GUERRA (Era 3 Fase 2)
-const HORSE_PALETTE = { W: '#f8fafc', G: '#cbd5e1', M: '#eab308', H: '#334155', R: '#dc2626' };
+// CABALLOS DEL CARRO DE GUERRA (18x16)
+const HORSE_PALETTE = { O: '#0f172a', W: '#f8fafc', G: '#cbd5e1', M: '#eab308', H: '#334155', R: '#dc2626' };
 const HORSE_1 = [
-  '..........MM....',
-  '.........MWWM...',
-  '........MWWWWM..',
-  '..GGGGGGWWWWWW..',
-  '.GWWWWWWWWWW....',
-  'GWWWWWRRWWWW....',
-  'GWWWWWWWWWWW....',
-  '.WW..WW..WW.....',
-  'HH..HH....HH....',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................'
+  '...........OOOO...',
+  '..........OMMMMO..',
+  '.........OMWWWWM0.',
+  '..OOOOOOOMWWWWWWMO',
+  '.OGGGGGGGWWWWWWOO.',
+  'OGWWWWWWWRRWWWW...',
+  'OGWWWWWWWWWWWWWO..',
+  '.OWWOOOWWOOOWWO...',
+  'OHHO..OHHO..OHHO..',
+  'OOOO..OOOO..OOOO..',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
 ];
 const HORSE_2 = [
-  '..........MM....',
-  '.........MWWM...',
-  '........MWWWWM..',
-  '..GGGGGGWWWWWW..',
-  '.GWWWWWWWWWW....',
-  'GWWWWWRRWWWW....',
-  'GWWWWWWWWWWW....',
-  '..WW..WW..WW....',
-  '...HH..HH..HH...',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................'
+  '..................',
+  '...........OOOO...',
+  '..........OMMMMO..',
+  '.........OMWWWWM0.',
+  '..OOOOOOOMWWWWWWMO',
+  '.OGGGGGGGWWWWWWOO.',
+  'OGWWWWWWWRRWWWW...',
+  'OGWWWWWWWWWWWWWO..',
+  '..OWWOOOWWOOOWWO..',
+  '...OHHO.OHHO.OHHO.',
+  '...OOOO.OOOO.OOOO.',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
 ];
 
 // ==========================================
-// ERA 1 CLÍMAX: ESTAMPIDA DE HERBÍVOROS Y T-REX GIGANTE
+// ERA 1 CLÍMAX: ESTAMPIDA DE HERBÍVOROS (18x16) Y T-REX GIGANTE (28x20)
 // ==========================================
-
-// 1. TRICERATOPS (Con gola y 3 cuernos blancos)
-const TRICERATOPS_PALETTE = { B: '#15803d', L: '#4ade80', F: '#ca8a04', H: '#ffffff', E: '#1e293b' };
+const TRICERATOPS_PALETTE = { O: '#0f172a', B: '#15803d', L: '#4ade80', F: '#eab308', H: '#ffffff', E: '#1e293b' };
 const TRICERATOPS_1 = [
-  '........FF......',
-  '.......FFFHHH...',
-  '......FFFFBBBH..',
-  '....BBBBBBBBEBH.',
-  '..BBBBLLLLBBBBHH',
-  '.BBBBLLLLLLBBBB.',
-  'BBBBBBBBBBBBBB..',
-  '.BB..BB..BB..BB.',
-  'HH..HH....HH..HH',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................'
+  '........OOOO......',
+  '.......OFFFOOOO...',
+  '......OFFFFBBBHO..',
+  '....OOBBBBBBEBHHO.',
+  '..OOBBBBLLLLBBBBHH',
+  '.OBBBBBLLLLLLBBBBO',
+  'OBBBBBBBBBBBBBBOO.',
+  '.OBBOOBBOOBBOOBBO.',
+  'OHHO.OHHO.OHHO.OHH',
+  'OOOO.OOOO.OOOO.OOO',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
 ];
 const TRICERATOPS_2 = [
-  '........FF......',
-  '.......FFFHHH...',
-  '......FFFFBBBH..',
-  '....BBBBBBBBEBH.',
-  '..BBBBLLLLBBBBHH',
-  '.BBBBLLLLLLBBBB.',
-  'BBBBBBBBBBBBBB..',
-  '..BB..BB..BB..BB',
-  '...HH..HH..HH..H',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................'
+  '..................',
+  '........OOOO......',
+  '.......OFFFOOOO...',
+  '......OFFFFBBBHO..',
+  '....OOBBBBBBEBHHO.',
+  '..OOBBBBLLLLBBBBHH',
+  '.OBBBBBLLLLLLBBBBO',
+  'OBBBBBBBBBBBBBBOO.',
+  '..OBBOOBBOOBBOOBBO',
+  '...OHHO.OHHO.OHHO.',
+  '...OOOO.OOOO.OOOO.',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
 ];
 
-// 2. ESTEGOSAURIO (Con placas naranjas en el lomo)
-const STEGOSAURUS_PALETTE = { B: '#0369a1', L: '#38bdf8', P: '#f97316', E: '#facc15' };
+const STEGOSAURUS_PALETTE = { O: '#0f172a', B: '#0369a1', L: '#38bdf8', P: '#f97316', E: '#facc15' };
 const STEGOSAURUS_1 = [
-  '.....PP..PP.....',
-  '....PPPPPPPP....',
-  '...BBBBBBBBBB...',
-  '..BBBBLLLLBBBB..',
-  '.BBBBLLLLLLBBBE.',
-  'BBBBBBBBBBBBBBBB',
-  '.BB..BB..BB..BB.',
-  'BB..BB....BB..BB',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................'
+  '.....OOOO..OOOO...',
+  '....OPPPPOOPPPPO..',
+  '...OOBBBBBBBBBBOO.',
+  '..OBBBBLLLLLLLLBBO',
+  '.OBBBBLLLLLLLLBBEO',
+  'OBBBBBBBBBBBBBBBBO',
+  '.OBBOOBBOOBBOOBBO.',
+  'OBBO.OBBO.OBBO.OBB',
+  'OOOO.OOOO.OOOO.OOO',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
 ];
 const STEGOSAURUS_2 = [
-  '.....PP..PP.....',
-  '....PPPPPPPP....',
-  '...BBBBBBBBBB...',
-  '..BBBBLLLLBBBB..',
-  '.BBBBLLLLLLBBBE.',
-  'BBBBBBBBBBBBBBBB',
-  '..BB..BB..BB..BB',
-  '...BB..BB..BB..B',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................'
+  '..................',
+  '.....OOOO..OOOO...',
+  '....OPPPPOOPPPPO..',
+  '...OOBBBBBBBBBBOO.',
+  '..OBBBBLLLLLLLLBBO',
+  '.OBBBBLLLLLLLLBBEO',
+  'OBBBBBBBBBBBBBBBBO',
+  '..OBBOOBBOOBBOOBBO',
+  '...OBBO.OBBO.OBBO.',
+  '...OOOO.OOOO.OOOO.',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
 ];
 
-// 3. BRONTOSAURIO (Cuello largo huyendo)
-const BRONTO_PALETTE = { B: '#7e22ce', L: '#c084fc', E: '#fef08a' };
+const BRONTO_PALETTE = { O: '#0f172a', B: '#7e22ce', L: '#c084fc', E: '#fef08a' };
 const BRONTO_1 = [
-  '...........BBB..',
-  '..........BBBEB.',
-  '..........BBBB..',
-  '.........BBBB...',
-  '....BBBBBBBB....',
-  '..BBBBLLLLBBB...',
-  'BBBBBBLLLLBBB...',
-  '.BB..BB..BB.....',
-  'BB..BB....BB....',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................'
+  '...........OOOOO..',
+  '..........OBBBEBO.',
+  '..........OBBBBBO.',
+  '.........OBBBBBO..',
+  '....OOOOOBBBBBO...',
+  '..OOBBBBLLLLBBBO..',
+  '.OBBBBBLLLLLLBBBO.',
+  'OBBBBBBBBBBBBBBO..',
+  '.OBBOOBBOOBBO.....',
+  'OBBO.OBBO.OBBO....',
+  'OOOO.OOOO.OOOO....',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
 ];
 const BRONTO_2 = [
-  '...........BBB..',
-  '..........BBBEB.',
-  '..........BBBB..',
-  '.........BBBB...',
-  '....BBBBBBBB....',
-  '..BBBBLLLLBBB...',
-  'BBBBBBLLLLBBB...',
-  '..BB..BB..BB....',
-  '...BB..BB..BB...',
+  '..................',
+  '...........OOOOO..',
+  '..........OBBBEBO.',
+  '..........OBBBBBO.',
+  '.........OBBBBBO..',
+  '....OOOOOBBBBBO...',
+  '..OOBBBBLLLLBBBO..',
+  '.OBBBBBLLLLLLBBBO.',
+  'OBBBBBBBBBBBBBBO..',
+  '..OBBOOBBOOBBO....',
+  '...OBBO.OBBO.OBBO.',
+  '...OOOO.OOOO.OOOO.',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
+];
+
+// ==========================================
+// JEFE FINAL ERA 1: TIRANOSAURIO REX COLOSAL MUTADO (5 POSES DE CUERPO COMPLETO)
+// ==========================================
+const TREX_POSES = {
+  idle: { ready: false, img: null, w: 0, h: 0 },
+  charge: { ready: false, img: null, w: 0, h: 0 },
+  fire: { ready: false, img: null, w: 0, h: 0 },
+  tail: { ready: false, img: null, w: 0, h: 0 },
+  stunned: { ready: false, img: null, w: 0, h: 0 }
+};
+
+(function loadIndividualTrexPoses() {
+  const files = {
+    idle: 'assest/sprites/t-rex.webp',
+    charge: 'assest/sprites/t-rex-charge.webp',
+    fire: 'assest/sprites/t-rex-fire.webp',
+    tail: 'assest/sprites/t-rex-tail.webp',
+    stunned: 'assest/sprites/t-rex-stunned.webp'
+  };
+
+  Object.keys(files).forEach((key) => {
+    const img = new Image();
+    img.onload = function () {
+      TREX_POSES[key].img = img;
+      TREX_POSES[key].w = img.naturalWidth || img.width;
+      TREX_POSES[key].h = img.naturalHeight || img.height;
+      TREX_POSES[key].ready = true;
+    };
+    img.src = files[key];
+  });
+})();
+
+// ==========================================
+// ERA 4: DIMENSIÓN DE ANOMALÍAS (ENEMIGOS Y JEFE FINAL)
+// ==========================================
+
+// ESPECTRO DE FALLA (16x16)
+const WRAITH_PALETTE = { O: '#0f172a', P: '#9333ea', L: '#e879f9', C: '#00f5d4', E: '#fef08a' };
+const WRAITH_1 = [
+  '.....OOOOOO.....',
+  '....OPPPPPPO....',
+  '...OPPLLLLPPO...',
+  '..OPLCEEEECPLO..',
+  '..OPPPPPPPPPPO..',
+  '.OOPPCCCCCCPPOO.',
+  'OCCPPPPPPPPPPCCO',
+  'O.OPPPPPPPPPPO.O',
+  '..OPPPPOOPPPPO..',
+  '...OPPOO.OOPO...',
+  '....OPPO..OO....',
+  '.....OPO........',
+  '......OO........',
   '................',
   '................',
+  '................'
+];
+const WRAITH_2 = [
   '................',
-  '................',
+  '.....OOOOOO.....',
+  '....OPPPPPPO....',
+  '...OPPLLLLPPO...',
+  '..OPLCEEEECPLO..',
+  '..OPPPPPPPPPPO..',
+  '.OOPPCCCCCCPPOO.',
+  'OCCPPPPPPPPPPCCO',
+  '..OPPPPPPPPPPO..',
+  '...OPPOO.OOPO...',
+  '.....OO..OPPO...',
+  '.........OPO....',
+  '..........OO....',
   '................',
   '................',
   '................'
 ];
 
-// JEFE FINAL ERA 1: TIRANOSAURIO REX GIGANTE MUTADO (24x16 con boca abierta, colmillos y cola larga)
-const TREX_PALETTE = {
-  R: '#991b1b',
-  D: '#450a0a',
-  C: '#00f5d4',
-  B: '#0284c7',
-  W: '#ffffff',
-  E: '#38bdf8',
-  M: '#ef4444'
-};
-
-const TREX_1 = [
-  '.............CCRRRRRRRR.',
-  '............CRRRRRRREWRR',
-  '...........CRRRRRRRRRRRR',
-  '..........CRRRRRWWWWWWWW',
-  '.........CRRRRRMMMMMMMM.',
-  '........CRRRRRRWWWWWWW..',
-  '.......CRRRRRRRRRR......',
-  '......CRRRRRRBBRR.......',
-  '....CCRRRRRRBBBBRRWW....',
-  '..CCRRRRRRRRRRRRR.......',
-  'CCRRRRRRRRRRRRRR........',
-  'RRRRRRRRRRRRRRR.........',
-  'RRRRRRR...RRRRR.........',
-  '.RRRRR.....RRRR.........',
-  '..RRR.......RRR.........',
-  '..WWW.......WWW.........'
+// GÓLEM DE ANOMALÍA (18x18)
+const VOID_GOLEM_PALETTE = { O: '#0f172a', V: '#312e81', L: '#6366f1', C: '#00f5d4', M: '#ec4899' };
+const VOID_GOLEM_1 = [
+  '....OOOOOOOOOO....',
+  '...OVLLLLLLLLVO...',
+  '..OVVCCCCCCCCVVO..',
+  '..OVCEEVVVVEECVO..',
+  '..OVVVVVVVVVVVVO..',
+  '.OOVVMMMMMMMMVVO..',
+  'OVVVVMMCCCCMMVVVVO',
+  'OVLVVMMCCCCMMVVVLO',
+  'OVLO.VVVVVVVV.OLVO',
+  'OOO..VVVVOOVVV.OOO',
+  '....OVVVVOOVVVO...',
+  '...OLLLLLOOLLLL0..',
+  '...OOOOOOO.OOOOO..',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
+];
+const VOID_GOLEM_2 = [
+  '..................',
+  '....OOOOOOOOOO....',
+  '...OVLLLLLLLLVO...',
+  '..OVVCCCCCCCCVVO..',
+  '..OVCEEVVVVEECVO..',
+  '..OVVVVVVVVVVVVO..',
+  '.OOVVMMMMMMMMVVO..',
+  'OVVVVMMCCCCMMVVVVO',
+  '.OVVVMMCCCCMMVVVO.',
+  '..OO.VVVVVVVV.OO..',
+  '....OVVVVOOVVVO...',
+  '....OLLLLOOLLLO...',
+  '....OOOOO.OOOOO...',
+  '..................',
+  '..................',
+  '..................',
+  '..................',
+  '..................'
 ];
 
-const TREX_2 = [
-  '.............CCRRRRRRRR.',
-  '............CRRRRRRREWRR',
-  '...........CRRRRRRRRRRRR',
-  '..........CRRRRRWWWWWWWW',
-  '.........CRRRRRMMMMMMMM.',
-  '........CRRRRRRWWWWWWW..',
-  '.......CRRRRRRRRRR......',
-  '......CRRRRRRBBRR.......',
-  '....CCRRRRRRBBBBRRWW....',
-  '..CCRRRRRRRRRRRRR.......',
-  'CCRRRRRRRRRRRRRR........',
-  'RRRRRRRRRRRRRRR.........',
-  '.RRRRRR...RRRRR.........',
-  '..RRRR.....RRRR.........',
-  '...RRR.....RRR..........',
-  '...WWW.....WWW..........'
+// JEFE FINAL ERA 4: ARQUITECTO DE LA ANOMALÍA (24x24)
+const ARCHITECT_PALETTE = {
+  O: '#0f172a',
+  D: '#1e1b4b',
+  P: '#7e22ce',
+  L: '#c084fc',
+  C: '#00f5d4',
+  M: '#f43f5e',
+  W: '#ffffff'
+};
+
+const ARCHITECT_1 = [
+  '.......OO..OO..OO.......',
+  '......OCCO.OO.OCCO......',
+  '.....O.OODDDDDDOO.O.....',
+  '....OCCOODCCCCDOOCCO....',
+  '.....OOODWWWWWWDOOO.....',
+  '......OODCMMMMCDOO......',
+  '.....OOODDDDDDDDOOO.....',
+  '...OOPPPCCCCCCCCPPPOO...',
+  '..OPPLLLCCCCCCCCLLLPPO..',
+  '.OPLLPPPMMMMMMMMPPPLLPO.',
+  'OCCLPPOOPPPPPPPPOOPPLCCO',
+  'OCCOO..OPPPCCPPPO..OOCCO',
+  'OO.....OPPPCCPPPO.....OO',
+  '......OOPPPPPPPPOO......',
+  '.....OPPPPPOOPPPPPO.....',
+  '....OPPPPO....OPPPPO....',
+  '....ODDDDO....ODDDDO....',
+  '...OCCOO........OOCCO...',
+  '...OOOO..........OOOO...',
+  '........................',
+  '........................',
+  '........................',
+  '........................',
+  '........................'
+];
+
+const ARCHITECT_2 = [
+  '........................',
+  '.......OO..OO..OO.......',
+  '......OCCO.OO.OCCO......',
+  '.....O.OODDDDDDOO.O.....',
+  '....OCCOODCCCCDOOCCO....',
+  '.....OOODWWWWWWDOOO.....',
+  '......OODCMMMMCDOO......',
+  '.....OOODDDDDDDDOOO.....',
+  '...OOPPPCCCCCCCCPPPOO...',
+  '..OPPLLLCCCCCCCCLLLPPO..',
+  '.OPLLPPPMMMMMMMMPPPLLPO.',
+  'OCCLPPOOPPPPPPPPOOPPLCCO',
+  '.OO....OPPPCCPPPO....OO.',
+  '......OOPPPPPPPPOO......',
+  '.....OPPPPPOOPPPPPO.....',
+  '.....OPPPO....OPPPO.....',
+  '.....ODDDO....ODDDO.....',
+  '....OCCOO......OOCCO....',
+  '....OOOO........OOOO....',
+  '........................',
+  '........................',
+  '........................',
+  '........................',
+  '........................'
 ];

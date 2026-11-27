@@ -17,6 +17,7 @@ function update() {
   if (screenShakeTimer > 0) screenShakeTimer--;
 
   updatePlayerMovementAndPickups();
+  updateLivingEnergyAndKamehameha();
   updateEra1Stampede();
   updateEnemies();
   updatePlayerCombatAndPulse();
@@ -60,6 +61,7 @@ function draw() {
   drawProjectiles();
   drawEnemyProjectiles();
   drawWeapon();
+  drawKamehameha();
   drawPlayer();
   drawOrbitingStones();
   drawMinePromptAndParticles();

@@ -11,6 +11,13 @@ const WEAPONS = {
   sling: { name: 'Resortera', key: '3' }
 };
 
+const SPECIAL_ABILITIES = {
+  raptor: { name: 'Frenesí Raptor (3s)', color: '#00f5d4' },
+  colossus: { name: 'Lluvia de Meteoros', color: '#f59e0b' },
+  greatsword: { name: 'Tormenta de Filo', color: '#f97316' },
+  architect: { name: 'Energía Viviente (3s)', color: '#38bdf8' }
+};
+
 let gameState = 'title'; // 'title' | 'playing' | 'phone' | 'ability_unlock' | 'gameover' | 'victory'
 let currentEraIndex = 0;
 let currentEra, map, MAP_WIDTH, MAP_HEIGHT;
@@ -21,7 +28,24 @@ let hasGreatsword = false;
 let slingAmmo = 0;
 let hasPickaxe = false;
 
-// Vida máxima permanente (sube con T-Rex en Era 1 y Campeón en Era 3)
+// Sistema de Habilidades Especiales y Barra de Recarga
+let unlockedSpecials = [];
+let equippedSpecial = null;
+let specialEnergy = 100;
+let specialMaxEnergy = 100;
+
+// Estado Especial Raptor
+let raptorFrenzyTimer = 0;
+let raptorFrenzyDirX = 0;
+let raptorFrenzyDirY = 1;
+let raptorTrail = [];
+
+// Estado Habilidad Energía Viviente (Arquitecto Era 4)
+let hasLivingEnergy = false;
+let livingEnergyRegenTimer = 0;
+let kamehameha = { active: false, timer: 0, dirX: 0, dirY: 1, endX: 0, endY: 0, targetBlock: null };
+
+// Vida máxima permanente
 let playerBaseMaxHp = 3;
 
 // Habilidades absorbidas de anomalías de jefes
@@ -32,7 +56,7 @@ let dash = { timer: 0, cooldown: 0, dirX: 0, dirY: 0 };
 let lastTapDir = '';
 let lastTapTime = 0;
 
-// Progreso de Era 1 (Estampida + T-Rex) y Era 3 (Coliseo)
+// Progreso de Era 1, Era 3 y Era 4
 let era1Stage = 0;
 let stampedeWaves = [];
 let stampedeDinos = [];
@@ -40,9 +64,9 @@ let stampedeTimer = 0;
 
 let colosseumStage = 0;
 let colosseumGateTimer = 0;
+let era4ArchitectSpawned = false;
 let screenShakeTimer = 0;
 
-// Estado de la pantalla de desbloqueo / anuncio con zoom
 let unlockedAbilityData = null;
 let cameraZoom = 1;
 
@@ -57,8 +81,26 @@ function initOrbitStones() {
   orbitStones = [
     { active: true, respawnTimer: 0 },
     { active: true, respawnTimer: 0 },
+    { active: true, respawnTimer: 0 },
+    { active: true, respawnTimer: 0 },
     { active: true, respawnTimer: 0 }
   ];
+}
+
+function unlockSpecialAbility(id) {
+  if (!unlockedSpecials.includes(id)) {
+    unlockedSpecials.push(id);
+  }
+  equippedSpecial = id;
+  specialEnergy = specialMaxEnergy;
+}
+
+function cycleSpecialAbility() {
+  if (unlockedSpecials.length <= 1) return;
+  const idx = unlockedSpecials.indexOf(equippedSpecial);
+  equippedSpecial = unlockedSpecials[(idx + 1) % unlockedSpecials.length];
+  playTone(680, 'triangle', 0.07, 0.1);
+  showMessage(`Habilidad especial activa: ${SPECIAL_ABILITIES[equippedSpecial].name}`, 120);
 }
 
 function showMessage(text, duration = 240) {
@@ -67,7 +109,7 @@ function showMessage(text, duration = 240) {
 }
 
 function damagePlayer(amount, invFrames = 60) {
-  if (player.invincibleTimer > 0) return;
+  if (player.invincibleTimer > 0 || raptorFrenzyTimer > 0) return;
 
   let remaining = amount;
   if (player.armor > 0) {
@@ -108,6 +150,14 @@ function startNewGame() {
   playerBaseMaxHp = 3;
   hasRaptorDash = false;
   hasColossusOrbit = false;
+  hasLivingEnergy = false;
+  livingEnergyRegenTimer = 0;
+  kamehameha = { active: false, timer: 0, dirX: 0, dirY: 1, endX: 0, endY: 0, targetBlock: null };
+  unlockedSpecials = [];
+  equippedSpecial = null;
+  specialEnergy = 100;
+  raptorFrenzyTimer = 0;
+  raptorTrail = [];
   orbitStones = [];
   unlockedAbilityData = null;
   cameraZoom = 1;
@@ -120,12 +170,23 @@ function startNewGame() {
 function jumpToEraDev(eraIndex, stage = 'start') {
   if (eraIndex < 0 || eraIndex >= window.ERAS.length) return;
   unlockedWeapons = ['spear', 'sword', 'sling'];
-  hasGreatsword = false;
+  hasGreatsword = eraIndex >= 3;
+  if (hasGreatsword) unlockedWeapons = ['spear', 'greatsword', 'sling'];
   slingAmmo = 12;
   hasPickaxe = true;
-  playerBaseMaxHp = eraIndex >= 1 ? 4 : 3;
+  playerBaseMaxHp = eraIndex >= 3 ? 5 : (eraIndex >= 1 ? 4 : 3);
   hasRaptorDash = eraIndex >= 1 || stage !== 'start';
   hasColossusOrbit = eraIndex >= 2;
+  hasLivingEnergy = false;
+  livingEnergyRegenTimer = 0;
+
+  unlockedSpecials = [];
+  if (hasRaptorDash) unlockedSpecials.push('raptor');
+  if (hasColossusOrbit) unlockedSpecials.push('colossus');
+  if (hasGreatsword) unlockedSpecials.push('greatsword');
+  equippedSpecial = unlockedSpecials.length > 0 ? unlockedSpecials[unlockedSpecials.length - 1] : null;
+  specialEnergy = specialMaxEnergy;
+
   orbitStones = [];
   unlockedAbilityData = null;
   cameraZoom = 1;
@@ -134,7 +195,6 @@ function jumpToEraDev(eraIndex, stage = 'start') {
   gameState = 'playing';
   playSound('portal');
 
-  // Atajos a fases específicas de la Era 1
   if (eraIndex === 0 && stage === 'stampede') {
     enemies = enemies.filter(e => e.type !== 'raptor');
     startEra1Stampede();
@@ -156,9 +216,9 @@ function jumpToEraDev(eraIndex, stage = 'start') {
       name: 'TIRANOSAURIO REX MUTADO',
       isBoss: true,
       guardsClue: true,
-      x: Math.floor(MAP_WIDTH / 2) - 34,
+      x: Math.floor(MAP_WIDTH / 2) - 46,
       y: 3 * TILE_SIZE,
-      size: 64,
+      size: 92,
       speed: 1.75,
       hp: 15,
       maxHp: 15,
@@ -167,6 +227,8 @@ function jumpToEraDev(eraIndex, stage = 'start') {
       dormant: false,
       isAirborne: false,
       orbitHitCooldown: 0,
+      frenzyHitCooldown: 0,
+      kamehamehaHitCooldown: 0,
       interferenceTimer: 0,
       scanned: true,
       patternScanned: false,
@@ -184,7 +246,6 @@ function jumpToEraDev(eraIndex, stage = 'start') {
     return;
   }
 
-  // Atajos a las oleadas y jefe final de la Era 3 (Coliseo)
   if (eraIndex === 2 && stage !== 'start') {
     enemies = [];
     if (armorPickup) armorPickup.collected = true;
@@ -195,6 +256,14 @@ function jumpToEraDev(eraIndex, stage = 'start') {
     else if (stage === 'boss') colosseumStage = 2;
 
     advanceColosseumWave();
+    return;
+  }
+
+  if (eraIndex === 3 && stage === 'boss') {
+    enemies = [];
+    player.x = 23 * TILE_SIZE;
+    player.y = 11 * TILE_SIZE;
+    spawnEra4Architect();
     return;
   }
 
@@ -246,6 +315,9 @@ function loadEra(index, keepPlayerStats = false) {
   pulse = { active: false, x: 0, y: 0, radius: 0, maxRadius: 165 };
   attack = { active: false, timer: 0, cooldown: 0, hitEnemies: [] };
   dash = { timer: 0, cooldown: 0, dirX: 0, dirY: 0 };
+  raptorFrenzyTimer = 0;
+  raptorTrail = [];
+  kamehameha = { active: false, timer: 0, dirX: 0, dirY: 1, endX: 0, endY: 0, targetBlock: null };
   lastTapDir = '';
   lastTapTime = 0;
 
@@ -256,6 +328,7 @@ function loadEra(index, keepPlayerStats = false) {
 
   colosseumStage = 0;
   colosseumGateTimer = 0;
+  era4ArchitectSpawned = false;
   screenShakeTimer = 0;
   projectiles = [];
   enemyProjectiles = [];
@@ -305,6 +378,8 @@ function loadEra(index, keepPlayerStats = false) {
       damage: e.damage || 1,
       isAirborne: false,
       orbitHitCooldown: 0,
+      frenzyHitCooldown: 0,
+      kamehamehaHitCooldown: 0,
       interferenceTimer: 0,
       spikes: [],
       scanned: false,

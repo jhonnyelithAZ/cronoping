@@ -85,9 +85,9 @@ function updateEra1Stampede() {
       name: 'TIRANOSAURIO REX MUTADO',
       isBoss: true,
       guardsClue: true,
-      x: Math.floor(MAP_WIDTH / 2) - 34,
-      y: 3 * TILE_SIZE,
-      size: 64,
+      x: Math.floor(MAP_WIDTH / 2) - 46,
+      y: 4 * TILE_SIZE,
+      size: 92,
       speed: 1.75,
       hp: 15,
       maxHp: 15,
@@ -105,7 +105,11 @@ function updateEra1Stampede() {
       stateTimer: 0,
       chargeCooldown: 70,
       tailCooldown: 55,
-      fireCooldown: 85,
+      fireCooldown: 65,
+      flameDirX: 1,
+      flameDirY: 0,
+      flameScale: 0,
+      rapidShotCount: 0,
       chargeDirX: 0,
       chargeDirY: 0
     });
@@ -116,20 +120,21 @@ function updateEra1Stampede() {
       color: '#00f5d4',
       description: 'El rey de la prehistoria mutado por la falla entra en escena (15 golpes).',
       howToUse: 'PIEL BLINDADA — Haz que choque contra el borde del mapa para aturdirlo',
-      subHint: 'Esquiva sus bolas de fuego azul gigantes y latigazos de cola.'
+      subHint: 'Esquiva su aliento de llamas expansivo, ráfagas azules y embestidas.'
     });
   }
 }
 
 window.ON_ENEMY_DEFEAT.raptor = function () {
   hasRaptorDash = true;
+  unlockSpecialAbility('raptor');
   startEra1Stampede();
   triggerAbilityUnlock({
     badge: 'ANOMALÍA TEMPORAL ABSORBIDA',
-    title: 'ARREMETIDA RAPTOR',
+    title: 'FRENESÍ DEL RAPTOR [C]',
     color: '#00f5d4',
-    description: 'Has asimilado la velocidad del Raptor. ¡Úsala para esquivar la estampida!',
-    howToUse: 'Pulsa DOS VECES seguidas [W / A / S / D] o [Flechas]',
+    description: 'Pasiva: [2x Dir] Dash. Especial [C]: 3s de embestida invulnerable dirigida.',
+    howToUse: 'Pulsa [C] o [SHIFT] con la barra llena y guía la embestida con [WASD]',
     subHint: '¡CUIDADO! Manadas de Triceratops y Estegosaurios vienen hacia ti.'
   });
 };
@@ -156,8 +161,9 @@ window.ON_ENEMY_DEFEAT.trex_boss = function (enemy) {
   });
 };
 
-window.ENEMY_AI.trex_boss = function (enemy, { cx, cy, dx, dist, dirX, dirY, slowFactor }) {
+window.ENEMY_AI.trex_boss = function (enemy, { cx, cy, px, py, dx, dist, dirX, dirY, slowFactor }) {
   if (enemy.aiState === 'chase') {
+    enemy.flameScale = 0;
     if (enemy.chargeCooldown > 0) enemy.chargeCooldown--;
     if (enemy.tailCooldown > 0) enemy.tailCooldown--;
     if (enemy.fireCooldown > 0) enemy.fireCooldown--;
@@ -170,26 +176,134 @@ window.ENEMY_AI.trex_boss = function (enemy, { cx, cy, dx, dist, dirX, dirY, slo
     if (canMoveTo(enemy.x, ey, enemy.size)) enemy.y = ey;
 
     // 1. Latigazo con la cola larga
-    if (enemy.tailCooldown <= 0 && dist < 96) {
+    if (enemy.tailCooldown <= 0 && dist < 128) {
       enemy.aiState = 'tailWindup';
       enemy.stateTimer = 24;
       playSound('roar');
     }
-    // 2. Arremetida en una dirección (al chocar con el borde del mapa queda aturdido)
-    else if (enemy.chargeCooldown <= 0 && dist >= 85 && dist < 460) {
+    // 2. Ataques de fuego: aviso + cono creciente amplio (moviéndose), o ráfaga rápida de bolas azules
+    else if (enemy.fireCooldown <= 0 && dist < 520) {
+      if (Math.random() < 0.58) {
+        enemy.aiState = 'flameWindup';
+        enemy.stateTimer = 26;
+        enemy.flameDirX = dirX;
+        enemy.flameDirY = dirY;
+        enemy.flameScale = 0;
+        playTone(360, 'sawtooth', 0.16, 0.14, 720);
+      } else {
+        enemy.aiState = 'rapidFireballs';
+        enemy.stateTimer = 68;
+        enemy.rapidShotCount = 0;
+        playTone(420, 'sawtooth', 0.14, 0.14, 780);
+      }
+    }
+    // 3. Arremetida en una dirección (al chocar con el borde del mapa queda aturdido)
+    else if (enemy.chargeCooldown <= 0 && dist >= 105 && dist < 480) {
       enemy.aiState = 'chargeWindup';
-      enemy.stateTimer = 38;
+      enemy.stateTimer = 36;
       enemy.chargeDirX = dirX;
       enemy.chargeDirY = dirY;
       playSound('roar');
     }
-    // 3. Disparar bolas de fuego azul más grandes
-    else if (enemy.fireCooldown <= 0 && dist >= 115 && dist < 540) {
-      enemy.aiState = 'fireWindup';
-      enemy.stateTimer = 26;
-      enemy.fireDirX = dirX;
-      enemy.fireDirY = dirY;
-      playTone(420, 'sawtooth', 0.14, 0.14, 780);
+  } else if (enemy.aiState === 'flameWindup') {
+    enemy.stateTimer--;
+    enemy.facingRight = dx >= 0;
+    const mouthX = cx + (enemy.facingRight ? 102 : -102);
+    const mouthY = cy - 98;
+    const mAng = Math.atan2(py - mouthY, px - mouthX);
+    enemy.flameDirX = Math.cos(mAng);
+    enemy.flameDirY = Math.sin(mAng);
+
+    if (enemy.stateTimer <= 0) {
+      enemy.aiState = 'flameBreath';
+      enemy.stateTimer = 95;
+      enemy.flameScale = 0.18;
+      playSound('roar');
+    }
+  } else if (enemy.aiState === 'flameBreath') {
+    enemy.stateTimer--;
+
+    // Crece progresivamente de 0.18 hasta 1.0 (in crescendo)
+    const progress = 1 - (enemy.stateTimer / 95);
+    enemy.flameScale = Math.min(1, 0.18 + progress * 1.15);
+
+    const mouthX = cx + (enemy.facingRight ? 102 : -102);
+    const mouthY = cy - 98;
+
+    // Gira suavemente hacia el jugador desde la posición exacta de la boca
+    const targetAng = Math.atan2(py - mouthY, px - mouthX);
+    const curAng = Math.atan2(enemy.flameDirY || 0, enemy.flameDirX || (enemy.facingRight ? 1 : -1));
+    let diff = targetAng - curAng;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const newAng = curAng + Math.max(-0.022, Math.min(0.022, diff));
+    enemy.flameDirX = Math.cos(newAng);
+    enemy.flameDirY = Math.sin(newAng);
+    if (Math.abs(enemy.flameDirX) > 0.1) enemy.facingRight = enemy.flameDirX >= 0;
+
+    // Camina persiguiéndote mientras expulsa la llamarada
+    const walkSpd = 1.2 * slowFactor;
+    const ex = enemy.x + dirX * walkSpd;
+    const ey = enemy.y + dirY * walkSpd;
+    if (canMoveTo(ex, enemy.y, enemy.size)) enemy.x = ex;
+    if (canMoveTo(enemy.x, ey, enemy.size)) enemy.y = ey;
+
+    // Alcance y amplitud final anchos (310px de largo) alineados a la boca
+    const currentLength = 310 * enemy.flameScale;
+    const relX = px - mouthX;
+    const relY = py - mouthY;
+    const forwardDist = relX * enemy.flameDirX + relY * enemy.flameDirY;
+    const perpDist = Math.abs(-relX * enemy.flameDirY + relY * enemy.flameDirX);
+    const coneHalfWidth = (22 + Math.max(0, forwardDist) * 0.34) * Math.max(0.45, enemy.flameScale);
+
+    if (forwardDist > 0 && forwardDist < currentLength && perpDist < coneHalfWidth && player.invincibleTimer === 0) {
+      damagePlayer(1, 50);
+    }
+
+    if (enemy.stateTimer % 12 === 0) {
+      playTone(135, 'sawtooth', 0.14, 0.1, 75);
+    }
+
+    if (enemy.stateTimer <= 0) {
+      enemy.flameScale = 0;
+      enemy.aiState = 'chase';
+      enemy.fireCooldown = 85;
+    }
+  } else if (enemy.aiState === 'rapidFireballs') {
+    enemy.stateTimer--;
+
+    const moveSpd = 1.55 * slowFactor;
+    const ex = enemy.x + dirX * moveSpd;
+    const ey = enemy.y + dirY * moveSpd;
+    if (canMoveTo(ex, enemy.y, enemy.size)) enemy.x = ex;
+    if (canMoveTo(enemy.x, ey, enemy.size)) enemy.y = ey;
+    enemy.facingRight = dx >= 0;
+
+    if (enemy.stateTimer % 12 === 0) {
+      const mouthX = cx + (enemy.facingRight ? 102 : -102);
+      const mouthY = cy - 98;
+      const baseAngle = Math.atan2(py - mouthY, px - mouthX);
+      const spread = ((enemy.rapidShotCount % 3) - 1) * 0.15;
+      enemy.rapidShotCount++;
+      const ang = baseAngle + spread;
+      const fireSpeed = 6.5;
+
+      enemyProjectiles.push({
+        kind: 'blue_fire',
+        x: mouthX - 12,
+        y: mouthY - 12,
+        size: 24,
+        vx: Math.cos(ang) * fireSpeed,
+        vy: Math.sin(ang) * fireSpeed,
+        damage: 1,
+        life: 95
+      });
+      playTone(290, 'triangle', 0.12, 0.14, 660);
+    }
+
+    if (enemy.stateTimer <= 0) {
+      enemy.aiState = 'chase';
+      enemy.fireCooldown = 85;
     }
   } else if (enemy.aiState === 'tailWindup') {
     enemy.stateTimer--;
@@ -198,7 +312,7 @@ window.ENEMY_AI.trex_boss = function (enemy, { cx, cy, dx, dist, dirX, dirY, slo
       enemy.stateTimer = 18;
       playSound('slam');
 
-      if (dist <= 104 && player.invincibleTimer === 0) {
+      if (dist <= 135 && player.invincibleTimer === 0) {
         damagePlayer(1, 55);
       }
     }
@@ -207,28 +321,6 @@ window.ENEMY_AI.trex_boss = function (enemy, { cx, cy, dx, dist, dirX, dirY, slo
     if (enemy.stateTimer <= 0) {
       enemy.aiState = 'chase';
       enemy.tailCooldown = 85;
-    }
-  } else if (enemy.aiState === 'fireWindup') {
-    enemy.stateTimer--;
-    if (enemy.stateTimer <= 0) {
-      const fireSpeed = 5.4;
-      const baseAngle = Math.atan2(enemy.fireDirY, enemy.fireDirX);
-      [-0.2, 0, 0.2].forEach((offset) => {
-        const ang = baseAngle + offset;
-        enemyProjectiles.push({
-          kind: 'blue_fire',
-          x: cx + Math.cos(ang) * 34 - 12,
-          y: cy + Math.sin(ang) * 34 - 12,
-          size: 24, // Bolas de fuego azul más grandes
-          vx: Math.cos(ang) * fireSpeed,
-          vy: Math.sin(ang) * fireSpeed,
-          damage: 1,
-          life: 115
-        });
-      });
-      playTone(260, 'triangle', 0.18, 0.16, 620);
-      enemy.aiState = 'chase';
-      enemy.fireCooldown = 105;
     }
   } else if (enemy.aiState === 'chargeWindup') {
     enemy.stateTimer--;
