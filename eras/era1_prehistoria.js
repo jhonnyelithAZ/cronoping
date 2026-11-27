@@ -8,13 +8,17 @@ window.ERAS.push({
   introMsg: 'ERA 1: PREHISTORIA. Escanea enemigos para identificarlos y busca la pista.',
   playerStart: { x: 68, y: 68 },
   clue: {
-    x: 35 * 32, y: 3 * 32, size: 24,
-    label: 'CRONOS LABS',
-    message: 'PISTA 1: Placa "CRONOS LABS - 2026". ¡Cuidado con el Velocirraptor junto a la brecha!'
+    x: 21 * 32,
+    y: 4 * 32,
+    size: 24,
+    label: 'Placa Cronos T-104',
+    message: 'PISTA 1: Placa metálica con logo "CRONOS LABS". La brecha norte está libre tras vencer al T-Rex.'
   },
   charger: { x: 19 * 32, y: 14 * 32, size: 28 },
   // Árbol frutal curativo (3 frutos, cada uno cura +1 corazón)
   fruitTree: { x: 11 * 32, y: 18 * 32, size: 32, fruits: 3 },
+  slingshotPickup: { x: 5 * 32, y: 24 * 32, size: 24, ammo: 10 },
+  pickaxePickup: { x: 11 * 32, y: 7 * 32, size: 24 },
   rift: { x: 36 * 32, y: 26 * 32, size: 32, ssid: 'NODO_CRONOS_5G' },
   enemies: [
     { type: 'beast', name: 'Jabalí Primitivo', x: 15 * 32, y: 6 * 32, speed: 1.5, hp: 3, patrolDir: 1 },

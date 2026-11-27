@@ -1,0 +1,328 @@
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+const TILE_SIZE = 32;
+
+const WEAPONS = {
+  spear: { name: 'Lanza de sílex', key: '1' },
+  sword: { name: 'Espada de bronce', key: '2' },
+  greatsword: { name: 'Espadón del Campeón', key: '2' },
+  sling: { name: 'Resortera', key: '3' }
+};
+
+let gameState = 'title'; // 'title' | 'playing' | 'phone' | 'ability_unlock' | 'gameover' | 'victory'
+let currentEraIndex = 0;
+let currentEra, map, MAP_WIDTH, MAP_HEIGHT;
+let player, clue, charger, fruitTree, slingshotPickup, pickaxePickup, armorPickup, arenaHealPickup, greatswordPickup, rift, pulse, attack, enemies, projectiles, camera;
+let unlockedWeapons = ['spear'];
+let equippedWeapon = 'spear';
+let hasGreatsword = false;
+let slingAmmo = 0;
+let hasPickaxe = false;
+
+// Vida máxima permanente (sube con T-Rex en Era 1 y Campeón en Era 3)
+let playerBaseMaxHp = 3;
+
+// Habilidades absorbidas de anomalías de jefes
+let hasRaptorDash = false;
+let hasColossusOrbit = false;
+let orbitStones = [];
+let dash = { timer: 0, cooldown: 0, dirX: 0, dirY: 0 };
+let lastTapDir = '';
+let lastTapTime = 0;
+
+// Progreso de Era 1 (Estampida + T-Rex) y Era 3 (Coliseo)
+let era1Stage = 0;
+let stampedeWaves = [];
+let stampedeDinos = [];
+let stampedeTimer = 0;
+
+let colosseumStage = 0;
+let colosseumGateTimer = 0;
+let screenShakeTimer = 0;
+
+// Estado de la pantalla de desbloqueo / anuncio con zoom
+let unlockedAbilityData = null;
+let cameraZoom = 1;
+
+let nearbyRock = null;
+let mineParticles = [];
+let collectedClues = [];
+let frameCount = 0;
+let messageText = '';
+let messageTimer = 0;
+
+function initOrbitStones() {
+  orbitStones = [
+    { active: true, respawnTimer: 0 },
+    { active: true, respawnTimer: 0 },
+    { active: true, respawnTimer: 0 }
+  ];
+}
+
+function showMessage(text, duration = 240) {
+  messageText = text;
+  messageTimer = duration;
+}
+
+function damagePlayer(amount, invFrames = 60) {
+  if (player.invincibleTimer > 0) return;
+
+  let remaining = amount;
+  if (player.armor > 0) {
+    const absorbed = Math.min(player.armor, remaining);
+    player.armor -= absorbed;
+    remaining -= absorbed;
+    playTone(260, 'square', 0.14, 0.16, 110);
+    if (player.armor === 0) {
+      showMessage('¡Tu armadura metálica se ha roto! Quedas con tus corazones normales.', 180);
+    }
+  }
+
+  if (remaining > 0) {
+    player.hp = Math.max(0, player.hp - remaining);
+    playSound('hurt');
+  }
+
+  player.invincibleTimer = invFrames;
+  if (player.hp <= 0) gameState = 'gameover';
+}
+
+function triggerAbilityUnlock(data) {
+  unlockedAbilityData = {
+    ...data,
+    lockTimer: 32
+  };
+  gameState = 'ability_unlock';
+  playSound('clue');
+  setTimeout(() => playTone(880, 'sine', 0.25, 0.14, 1320), 120);
+}
+
+function startNewGame() {
+  unlockedWeapons = ['spear'];
+  equippedWeapon = 'spear';
+  hasGreatsword = false;
+  slingAmmo = 0;
+  hasPickaxe = false;
+  playerBaseMaxHp = 3;
+  hasRaptorDash = false;
+  hasColossusOrbit = false;
+  orbitStones = [];
+  unlockedAbilityData = null;
+  cameraZoom = 1;
+  collectedClues = [];
+  loadEra(0, false);
+  gameState = 'playing';
+  playSound('portal');
+}
+
+function jumpToEraDev(eraIndex, stage = 'start') {
+  if (eraIndex < 0 || eraIndex >= window.ERAS.length) return;
+  unlockedWeapons = ['spear', 'sword', 'sling'];
+  hasGreatsword = false;
+  slingAmmo = 12;
+  hasPickaxe = true;
+  playerBaseMaxHp = eraIndex >= 1 ? 4 : 3;
+  hasRaptorDash = eraIndex >= 1 || stage !== 'start';
+  hasColossusOrbit = eraIndex >= 2;
+  orbitStones = [];
+  unlockedAbilityData = null;
+  cameraZoom = 1;
+
+  loadEra(eraIndex, false);
+  gameState = 'playing';
+  playSound('portal');
+
+  // Atajos a fases específicas de la Era 1
+  if (eraIndex === 0 && stage === 'stampede') {
+    enemies = enemies.filter(e => e.type !== 'raptor');
+    startEra1Stampede();
+    showMessage('[DEV] Era 1 — ¡Estampida de dinosaurios iniciada!', 220);
+    return;
+  }
+
+  if (eraIndex === 0 && stage === 'trex') {
+    enemies = [];
+    era1Stage = 2;
+    for (let r = 1; r < map.length - 1; r++) {
+      for (let c = 1; c < map[0].length - 1; c++) {
+        map[r][c] = 0;
+      }
+    }
+    enemies.push({
+      type: 'trex_boss',
+      subType: 'trex_boss',
+      name: 'TIRANOSAURIO REX MUTADO',
+      isBoss: true,
+      guardsClue: true,
+      x: Math.floor(MAP_WIDTH / 2) - 34,
+      y: 3 * TILE_SIZE,
+      size: 64,
+      speed: 1.75,
+      hp: 15,
+      maxHp: 15,
+      damage: 1,
+      alive: true,
+      dormant: false,
+      isAirborne: false,
+      orbitHitCooldown: 0,
+      interferenceTimer: 0,
+      scanned: true,
+      patternScanned: false,
+      hitFlash: 0,
+      facingRight: true,
+      aiState: 'chase',
+      stateTimer: 0,
+      chargeCooldown: 70,
+      tailCooldown: 55,
+      fireCooldown: 85,
+      chargeDirX: 0,
+      chargeDirY: 0
+    });
+    showMessage('[DEV] Era 1 — Batalla Final contra el Tiranosaurio Rex Mutado', 240);
+    return;
+  }
+
+  // Atajos a las oleadas y jefe final de la Era 3 (Coliseo)
+  if (eraIndex === 2 && stage !== 'start') {
+    enemies = [];
+    if (armorPickup) armorPickup.collected = true;
+    player.armor = player.maxArmor;
+
+    if (stage === 'wave1') colosseumStage = 0;
+    else if (stage === 'wave2') colosseumStage = 1;
+    else if (stage === 'boss') colosseumStage = 2;
+
+    advanceColosseumWave();
+    return;
+  }
+
+  showMessage(`[DEV] ${currentEra.name} cargada con equipo y habilidades.`, 220);
+}
+
+function loadEra(index, keepPlayerStats = false) {
+  currentEraIndex = index;
+  currentEra = window.ERAS[index];
+  map = currentEra.map.map(row => [...row]);
+  MAP_WIDTH = map[0].length * TILE_SIZE;
+  MAP_HEIGHT = map.length * TILE_SIZE;
+
+  const eraWeaponKey = currentEra.weapon === 'sword' && hasGreatsword ? 'greatsword' : currentEra.weapon;
+  if (!unlockedWeapons.includes(eraWeaponKey)) {
+    unlockedWeapons.push(eraWeaponKey);
+  }
+  equippedWeapon = eraWeaponKey;
+
+  const prevHp = keepPlayerStats && player ? Math.min(playerBaseMaxHp, player.hp + 1) : playerBaseMaxHp;
+  const prevBat = keepPlayerStats && player ? player.battery : 100;
+  const prevArmor = keepPlayerStats && player ? player.armor : 0;
+
+  player = {
+    x: currentEra.playerStart.x,
+    y: currentEra.playerStart.y,
+    size: 24,
+    speed: 3.2,
+    battery: prevBat,
+    hp: prevHp,
+    maxHp: playerBaseMaxHp,
+    armor: prevArmor,
+    maxArmor: playerBaseMaxHp,
+    facing: 'down',
+    isMoving: false,
+    invincibleTimer: 0
+  };
+
+  clue = { ...currentEra.clue, revealed: false, collected: false };
+  charger = { ...currentEra.charger, cooldown: 0 };
+  fruitTree = currentEra.fruitTree ? { ...currentEra.fruitTree, cooldown: 0 } : null;
+  slingshotPickup = currentEra.slingshotPickup ? { ...currentEra.slingshotPickup, collected: false } : null;
+  pickaxePickup = currentEra.pickaxePickup ? { ...currentEra.pickaxePickup, collected: false } : null;
+  armorPickup = currentEra.armorPickup ? { ...currentEra.armorPickup, collected: false } : null;
+  arenaHealPickup = null;
+  greatswordPickup = null;
+  rift = { ...currentEra.rift, revealed: false };
+
+  pulse = { active: false, x: 0, y: 0, radius: 0, maxRadius: 165 };
+  attack = { active: false, timer: 0, cooldown: 0, hitEnemies: [] };
+  dash = { timer: 0, cooldown: 0, dirX: 0, dirY: 0 };
+  lastTapDir = '';
+  lastTapTime = 0;
+
+  era1Stage = 0;
+  stampedeWaves = [];
+  stampedeDinos = [];
+  stampedeTimer = 0;
+
+  colosseumStage = 0;
+  colosseumGateTimer = 0;
+  screenShakeTimer = 0;
+  projectiles = [];
+  enemyProjectiles = [];
+  barbedWires = [];
+  mineParticles = [];
+  nearbyRock = null;
+
+  if (hasColossusOrbit) initOrbitStones();
+
+  let commonIdx = 0;
+  enemies = currentEra.enemies.map((e) => {
+    let subType = e.type;
+    let displayName = e.name;
+
+    if (!e.isBoss && e.type === 'beast') {
+      const variants = [
+        { sub: 'stalker', label: 'Acechador Primitivo' },
+        { sub: 'hopper', label: 'Rana-Reptil' },
+        { sub: 'classic', label: 'Bestia Cornuda' }
+      ];
+      const chosen = variants[commonIdx % variants.length];
+      subType = chosen.sub;
+      displayName = chosen.label;
+      commonIdx++;
+    } else if (!e.isBoss && e.type === 'guardian') {
+      const variants = [
+        { sub: 'scarab', label: 'Escarabajo de Arena' },
+        { sub: 'classic', label: 'Centinela de Bronce' },
+        { sub: 'custodian', label: 'Custodio Espectral' }
+      ];
+      const chosen = variants[commonIdx % variants.length];
+      subType = chosen.sub;
+      displayName = chosen.label;
+      commonIdx++;
+    }
+
+    return {
+      ...e,
+      name: displayName,
+      subType,
+      zigOffset: commonIdx * 1.7,
+      size: e.size || 24,
+      maxHp: e.hp,
+      alive: true,
+      dormant: !!e.dormant,
+      guardsClue: !!e.guardsClue,
+      damage: e.damage || 1,
+      isAirborne: false,
+      orbitHitCooldown: 0,
+      interferenceTimer: 0,
+      spikes: [],
+      scanned: false,
+      patternScanned: false,
+      hitFlash: 0,
+      facingRight: e.patrolDir >= 0,
+      aiState: 'chase',
+      stateTimer: 0,
+      chargeCooldown: 85,
+      chargeDirX: 0,
+      chargeDirY: 0,
+      rockDirX: 0,
+      rockDirY: 0
+    };
+  });
+
+  camera = { x: 0, y: 0 };
+  showMessage(currentEra.introMsg, 260);
+}
+
+loadEra(0, false);

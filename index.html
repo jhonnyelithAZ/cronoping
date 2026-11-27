@@ -1,18 +1,31 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8">
   <title>Proyecto Brecha - Prototipo</title>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-  <canvas id="gameCanvas" width="640" height="480"></canvas>
+  <canvas id="gameCanvas" width="800" height="600"></canvas>
 
   <!-- Módulos del juego en orden -->
   <script src="audio.js"></script>
   <script src="sprites.js"></script>
   <script src="eras/era1_prehistoria.js"></script>
   <script src="eras/era2_antiguedad.js"></script>
+  <script src="eras/era3_edad_media.js"></script>
+  <script src="enemies_core.js"></script>
+  <script src="eras/era1_enemies.js"></script>
+  <script src="eras/era2_enemies.js"></script>
+  <script src="eras/era3_enemies.js"></script>
+  <script src="render_world.js"></script>
+  <script src="render_entities.js"></script>
+  <script src="ui.js"></script>
+  <script src="state.js"></script>
+  <script src="player.js"></script>
   <script src="game.js"></script>
 </body>
+
 </html>
