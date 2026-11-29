@@ -1,14 +1,228 @@
-body {
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+html, body {
   margin: 0;
-  background-color: #111;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: #090d16;
   display: flex;
   justify-content: center;
   align-items: center;
-  height: 100vh;
+  overflow: hidden;
+  touch-action: none;
+  font-family: monospace;
 }
 
 canvas {
   border: 3px solid #333;
-  background-color: #2d4c2b; /* Verde selva para ir entrando en la Prehistoria */
-  image-rendering: pixelated; /* Mantiene los bordes nítidos para pixel art */
+  background-color: #2d4c2b;
+  image-rendering: pixelated;
+  max-width: 100vw;
+  max-height: 100vh;
+  width: auto;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+/* Botón discreto arriba a la derecha para activar/ocultar controles táctiles desde PC */
+#touch-toggle-btn {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 40;
+  background: rgba(15, 23, 42, 0.85);
+  color: #00f5d4;
+  border: 1.5px solid #00f5d4;
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+/* Contenedor general del mando virtual */
+#touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+  display: none;
+}
+
+#touch-controls.active {
+  display: block;
+}
+
+/* Cruceta izquierda (D-Pad) */
+.dpad-zone {
+  position: fixed;
+  left: 18px;
+  bottom: 22px;
+  width: 156px;
+  height: 156px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.dpad-btn {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 2px solid rgba(56, 189, 248, 0.65);
+  border-radius: 12px;
+  color: #e2e8f0;
+  font-size: 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  backdrop-filter: blur(2px);
+}
+
+.dpad-btn.pressed {
+  background: rgba(0, 245, 212, 0.42);
+  border-color: #00f5d4;
+  color: #ffffff;
+  transform: scale(0.94);
+}
+
+#btn-up    { top: 0; left: 52px; }
+#btn-down  { bottom: 0; left: 52px; }
+#btn-left  { top: 52px; left: 0; }
+#btn-right { top: 52px; right: 0; }
+
+/* Zona derecha de botones de acción */
+.action-zone {
+  position: fixed;
+  right: 18px;
+  bottom: 20px;
+  width: 215px;
+  height: 185px;
+  pointer-events: none;
+}
+
+.act-btn {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  border-radius: 50%;
+  font-family: monospace;
+  font-weight: bold;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  line-height: 1.05;
+  backdrop-filter: blur(2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.act-btn.pressed {
+  transform: scale(0.91);
+  filter: brightness(1.35);
+}
+
+/* Botón principal de ataque normal (J) */
+#btn-attack {
+  right: 4px;
+  bottom: 6px;
+  width: 74px;
+  height: 74px;
+  background: rgba(239, 68, 68, 0.68);
+  border: 2.5px solid #fca5a5;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+/* Súper ataque (I) */
+#btn-special {
+  right: 88px;
+  bottom: 14px;
+  width: 56px;
+  height: 56px;
+  background: rgba(0, 245, 212, 0.52);
+  border: 2px solid #00f5d4;
+  color: #ffffff;
+  font-size: 11px;
+}
+
+/* Cambiar Súper ataque (Z) */
+#btn-cycle-sp {
+  right: 148px;
+  bottom: 10px;
+  width: 44px;
+  height: 44px;
+  background: rgba(168, 85, 247, 0.55);
+  border: 2px solid #d8b4fe;
+  color: #f3e8ff;
+  font-size: 10px;
+}
+
+/* Pulso Wi-Fi / Escanear / Confirmar (Espacio) */
+#btn-pulse {
+  right: 12px;
+  bottom: 90px;
+  width: 54px;
+  height: 54px;
+  background: rgba(56, 189, 248, 0.58);
+  border: 2px solid #7dd3fc;
+  color: #ffffff;
+  font-size: 10px;
+}
+
+/* Picar roca (Q) */
+#btn-pickaxe {
+  right: 76px;
+  bottom: 80px;
+  width: 48px;
+  height: 48px;
+  background: rgba(245, 158, 11, 0.6);
+  border: 2px solid #fde047;
+  color: #ffffff;
+  font-size: 10px;
+}
+
+/* Cambiar Arma (cicla 1 -> 2 -> 3) */
+#btn-weapon {
+  right: 132px;
+  bottom: 66px;
+  width: 46px;
+  height: 46px;
+  background: rgba(71, 85, 105, 0.72);
+  border: 2px solid #cbd5e1;
+  color: #f8fafc;
+  font-size: 10px;
+}
+
+/* Barra superior derecha compacta para Celular Cronos (M) y Reintentar (R) */
+.top-mobile-bar {
+  position: fixed;
+  top: 40px;
+  right: 10px;
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.mini-pill-btn {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1.5px solid #38bdf8;
+  color: #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: bold;
+  touch-action: none;
+}
+
+.mini-pill-btn.pressed {
+  background: rgba(56, 189, 248, 0.45);
 }

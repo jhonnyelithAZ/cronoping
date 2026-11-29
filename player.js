@@ -164,7 +164,7 @@ function activateSpecialAbility() {
 
 window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
-  const devKeys = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f10', 'f11'];
+  const devKeys = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f10', 'f11', 'f12'];
   if (key === 'tab' || key === ' ' || devKeys.includes(key)) e.preventDefault();
   keys[key] = true;
 
