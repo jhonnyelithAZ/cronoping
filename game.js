@@ -20,6 +20,7 @@ function update() {
   updateLivingEnergyAndKamehameha();
   updateEra1Stampede();
   updateEnemies();
+  if (typeof updateBossRush === 'function') updateBossRush();
   updatePlayerCombatAndPulse();
 }
 
@@ -45,6 +46,7 @@ function draw() {
   }
 
   drawMap();
+  if (typeof drawBossRushCity === 'function') drawBossRushCity();
   drawStampede();
   drawBarbedWires();
   drawFruitTree();
@@ -73,6 +75,7 @@ function draw() {
   }
 
   drawHUD();
+  if (typeof drawBossRushHud === 'function') drawBossRushHud();
   if (gameState === 'phone') drawPhoneMenu();
   drawOverlays();
 }

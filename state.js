@@ -13,6 +13,7 @@ const WEAPONS = {
 
 const SPECIAL_ABILITIES = {
   raptor: { name: 'Frenesí Raptor (3s)', color: '#00f5d4' },
+  scarab: { name: 'Escudo Escarabajo (+2 🛡️)', color: '#eab308' },
   colossus: { name: 'Lluvia de Meteoros', color: '#f59e0b' },
   greatsword: { name: 'Tormenta de Filo', color: '#f97316' },
   architect: { name: 'Energía Viviente (3s)', color: '#38bdf8' }
@@ -56,11 +57,13 @@ let dash = { timer: 0, cooldown: 0, dirX: 0, dirY: 0 };
 let lastTapDir = '';
 let lastTapTime = 0;
 
-// Progreso de Era 1, Era 3 y Era 4
+// Progreso de Era 1, Era 2, Era 3 y Era 4
 let era1Stage = 0;
 let stampedeWaves = [];
 let stampedeDinos = [];
 let stampedeTimer = 0;
+
+let era2WormSpawned = false;
 
 let colosseumStage = 0;
 let colosseumGateTimer = 0;
@@ -95,11 +98,12 @@ function unlockSpecialAbility(id) {
   specialEnergy = specialMaxEnergy;
 }
 
-function cycleSpecialAbility() {
+function cycleSpecialAbility(dir = 1) {
   if (unlockedSpecials.length <= 1) return;
   const idx = unlockedSpecials.indexOf(equippedSpecial);
-  equippedSpecial = unlockedSpecials[(idx + 1) % unlockedSpecials.length];
-  playTone(680, 'triangle', 0.07, 0.1);
+  const nextIdx = (idx + dir + unlockedSpecials.length) % unlockedSpecials.length;
+  equippedSpecial = unlockedSpecials[nextIdx];
+  playTone(dir > 0 ? 680 : 540, 'triangle', 0.07, 0.1);
   showMessage(`Habilidad especial activa: ${SPECIAL_ABILITIES[equippedSpecial].name}`, 120);
 }
 
@@ -142,6 +146,7 @@ function triggerAbilityUnlock(data) {
 }
 
 function startNewGame() {
+  if (typeof isBossRushActive !== 'undefined') isBossRushActive = false;
   unlockedWeapons = ['spear'];
   equippedWeapon = 'spear';
   hasGreatsword = false;
@@ -168,20 +173,22 @@ function startNewGame() {
 }
 
 function jumpToEraDev(eraIndex, stage = 'start') {
+  if (typeof isBossRushActive !== 'undefined') isBossRushActive = false;
   if (eraIndex < 0 || eraIndex >= window.ERAS.length) return;
   unlockedWeapons = ['spear', 'sword', 'sling'];
   hasGreatsword = eraIndex >= 3;
   if (hasGreatsword) unlockedWeapons = ['spear', 'greatsword', 'sling'];
   slingAmmo = 12;
   hasPickaxe = true;
-  playerBaseMaxHp = eraIndex >= 3 ? 5 : (eraIndex >= 1 ? 4 : 3);
+  playerBaseMaxHp = eraIndex >= 3 ? 6 : (eraIndex >= 2 ? 5 : (eraIndex >= 1 ? 4 : 3));
   hasRaptorDash = eraIndex >= 1 || stage !== 'start';
-  hasColossusOrbit = eraIndex >= 2;
+  hasColossusOrbit = eraIndex >= 2 || (eraIndex === 1 && stage === 'worm');
   hasLivingEnergy = false;
   livingEnergyRegenTimer = 0;
 
   unlockedSpecials = [];
   if (hasRaptorDash) unlockedSpecials.push('raptor');
+  if (eraIndex >= 1) unlockedSpecials.push('scarab');
   if (hasColossusOrbit) unlockedSpecials.push('colossus');
   if (hasGreatsword) unlockedSpecials.push('greatsword');
   equippedSpecial = unlockedSpecials.length > 0 ? unlockedSpecials[unlockedSpecials.length - 1] : null;
@@ -210,39 +217,23 @@ function jumpToEraDev(eraIndex, stage = 'start') {
         map[r][c] = 0;
       }
     }
-    enemies.push({
-      type: 'trex_boss',
-      subType: 'trex_boss',
-      name: 'TIRANOSAURIO REX MUTADO',
-      isBoss: true,
-      guardsClue: true,
-      x: Math.floor(MAP_WIDTH / 2) - 46,
-      y: 3 * TILE_SIZE,
-      size: 92,
-      speed: 1.75,
-      hp: 15,
-      maxHp: 15,
-      damage: 1,
-      alive: true,
-      dormant: false,
-      isAirborne: false,
-      orbitHitCooldown: 0,
-      frenzyHitCooldown: 0,
-      kamehamehaHitCooldown: 0,
-      interferenceTimer: 0,
-      scanned: true,
-      patternScanned: false,
-      hitFlash: 0,
-      facingRight: true,
-      aiState: 'chase',
-      stateTimer: 0,
-      chargeCooldown: 70,
-      tailCooldown: 55,
-      fireCooldown: 85,
-      chargeDirX: 0,
-      chargeDirY: 0
-    });
+    if (typeof spawnTrexBoss === 'function') {
+      spawnTrexBoss();
+    }
     showMessage('[DEV] Era 1 — Batalla Final contra el Tiranosaurio Rex Mutado', 240);
+    return;
+  }
+
+  if (eraIndex === 1 && stage === 'worm') {
+    enemies = enemies.filter(e => e.type !== 'colossus');
+    clue.revealed = true;
+    clue.collected = true;
+    rift.revealed = true;
+    player.x = 18 * TILE_SIZE;
+    player.y = 15 * TILE_SIZE;
+    if (typeof spawnEra2SandwormBoss === 'function') {
+      spawnEra2SandwormBoss();
+    }
     return;
   }
 
@@ -326,6 +317,8 @@ function loadEra(index, keepPlayerStats = false) {
   stampedeDinos = [];
   stampedeTimer = 0;
 
+  era2WormSpawned = false;
+
   colosseumStage = 0;
   colosseumGateTimer = 0;
   era4ArchitectSpawned = false;
@@ -362,6 +355,10 @@ function loadEra(index, keepPlayerStats = false) {
       const chosen = variants[commonIdx % variants.length];
       subType = chosen.sub;
       displayName = chosen.label;
+      commonIdx++;
+    } else if (!e.isBoss && (e.type === 'mummy' || e.type === 'scarab')) {
+      subType = e.type;
+      displayName = e.name;
       commonIdx++;
     }
 

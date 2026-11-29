@@ -57,13 +57,30 @@ function drawEnemyProjectiles() {
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + b.vx * b.life, cy + b.vy * b.life);
-      ctx.strokeStyle = b.kind === 'blue_fire' ? 'rgba(0, 245, 212, 0.7)' : 'rgba(239, 68, 68, 0.65)';
+      ctx.strokeStyle = b.kind === 'blue_fire' ? 'rgba(250, 204, 21, 0.75)' : 'rgba(239, 68, 68, 0.65)';
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.restore();
     }
 
-    if (b.kind === 'thrown_sword') {
+    if (b.kind === 'sand_tornado') {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(frameCount * 0.35 + (b.wobbleOffset || 0));
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.ellipse(0, -2, 10, 6, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = Math.floor(frameCount / 3) % 2 === 0 ? '#a855f7' : '#00f5d4';
+      ctx.beginPath();
+      ctx.arc(0, 0, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (b.kind === 'thrown_sword') {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(b.spinAngle || 0);
@@ -75,21 +92,58 @@ function drawEnemyProjectiles() {
       ctx.fillRect(0, -1, 22, 2);
       ctx.restore();
     } else if (b.kind === 'blue_fire') {
-      const flick = Math.sin(frameCount * 0.4 + b.x) * 3;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 18 + flick, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.36)';
-      ctx.fill();
+      // Llamas de fuego de energía (rojo oscuro -> anaranjado -> dorado incandescente)
+      const ang = Math.atan2(b.vy, b.vx);
+      const r = Math.max(22, b.size * 0.46);
+      const step = 4;
 
-      ctx.beginPath();
-      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
-      ctx.fillStyle = '#0284c7';
-      ctx.fill();
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
 
-      ctx.beginPath();
-      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
-      ctx.fillStyle = '#e0f2fe';
-      ctx.fill();
+      // 1. Lenguas exteriores de fuego rojo oscuro / carmesí y estela larga
+      for (let i = 0; i < 12; i++) {
+        const a = (Math.PI * 2 / 12) * i;
+        const isTail = Math.cos(a) < -0.2;
+        const flick = Math.sin(frameCount * 0.65 + i * 2.2 + b.x) * 7;
+        const dist = isTail ? r * 1.65 + flick : r * 0.72 + (i % 2) * 6;
+        const px = Math.round((Math.cos(a) * dist) / step) * step;
+        const py = Math.round((Math.sin(a) * dist * (isTail ? 0.68 : 0.92)) / step) * step;
+        const box = isTail ? 14 : 16;
+
+        ctx.fillStyle = '#450a0a';
+        ctx.fillRect(px - box / 2 - 2, py - box / 2 - 2, box + 4, box + 4);
+        ctx.fillStyle = i % 2 === 0 ? '#7f1d1d' : '#b91c1c';
+        ctx.fillRect(px - box / 2, py - box / 2, box, box);
+      }
+
+      // 2. Capa media anaranjada ardiente
+      const midR = Math.round(r * 0.88 / step) * step;
+      ctx.fillStyle = '#9a3412';
+      ctx.fillRect(-midR - 2, -midR - 2, midR * 2 + 4, midR * 2 + 4);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(-midR, -midR, midR * 2, midR * 2);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(-midR + 4, -midR + 4, midR * 2 - 8, midR * 2 - 8);
+
+      // 3. Núcleo dorado incandescente
+      const coreR = Math.round(r * 0.52 / step) * step;
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(-coreR + 2, -coreR, coreR * 2, coreR * 2);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(-coreR + 6, -coreR + 4, coreR * 2 - 8, coreR * 2 - 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(2, -4, 6, 8);
+
+      // 4. Brasas doradas y naranjas desprendiéndose hacia atrás
+      for (let s = 0; s < 5; s++) {
+        const sx = -r * 1.15 - ((frameCount * 3.5 + s * 9) % 28);
+        const sy = Math.sin(frameCount * 0.4 + s * 2.1) * (r * 0.8);
+        ctx.fillStyle = s % 2 === 0 ? '#f97316' : '#facc15';
+        ctx.fillRect(Math.round(sx / step) * step, Math.round(sy / step) * step, 4, 4);
+      }
+
+      ctx.restore();
     } else if (b.kind === 'arrow') {
       const angle = Math.atan2(b.vy, b.vx);
       ctx.save();
@@ -131,244 +185,31 @@ function drawEnemyProjectiles() {
   });
 }
 
-function drawTrexFlameCone(enemy, cx, cy) {
-  // Origen adelantado exactamente dentro de las fauces abiertas del T-Rex
-  const mouthX = cx + (enemy.facingRight ? 102 : -102);
-  const mouthY = cy - 98;
-  const ang = Math.atan2(enemy.flameDirY || 0, enemy.flameDirX || (enemy.facingRight ? 1 : -1));
-
-  // Si está cargando el aliento (flameWindup), muestra brasas acumulándose dentro de la boca
-  if (enemy.aiState === 'flameWindup') {
-    const pulse = 12 + Math.sin(frameCount * 0.6) * 4;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(mouthX, mouthY, pulse, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.6)';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(mouthX, mouthY, pulse * 0.55, 0, Math.PI * 2);
-    ctx.fillStyle = '#fef08a';
-    ctx.fill();
-    ctx.restore();
-    return;
-  }
-
-  // Escala final amplia (310px de largo y apertura ancha)
-  const scale = Math.max(0.18, enemy.flameScale || 1);
-  const length = 310 * scale;
-  const outerHalf = 115 * Math.max(0.45, scale);
-  const innerHalf = 82 * Math.max(0.45, scale);
-
-  ctx.save();
-  ctx.translate(mouthX, mouthY);
-  ctx.rotate(ang);
-
-  // Cono exterior azul eléctrico amplio
-  ctx.beginPath();
-  ctx.moveTo(0, -12);
-  ctx.lineTo(length, -outerHalf);
-  ctx.lineTo(length + 18 * scale, 0);
-  ctx.lineTo(length, outerHalf);
-  ctx.lineTo(0, 12);
-  ctx.closePath();
-  const blueGrad = ctx.createLinearGradient(0, 0, length, 0);
-  blueGrad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
-  blueGrad.addColorStop(0.6, 'rgba(14, 165, 233, 0.55)');
-  blueGrad.addColorStop(1, 'rgba(56, 189, 248, 0.05)');
-  ctx.fillStyle = blueGrad;
-  ctx.fill();
-
-  // Cono medio de fuego normal (amarillo / naranja / rojo)
-  ctx.beginPath();
-  ctx.moveTo(0, -8);
-  ctx.lineTo(length * 0.88, -innerHalf);
-  ctx.lineTo(length * 0.95, 0);
-  ctx.lineTo(length * 0.88, innerHalf);
-  ctx.lineTo(0, 8);
-  ctx.closePath();
-  const fireGrad = ctx.createLinearGradient(0, 0, length * 0.9, 0);
-  fireGrad.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
-  fireGrad.addColorStop(0.35, 'rgba(249, 115, 22, 0.88)');
-  fireGrad.addColorStop(0.8, 'rgba(220, 38, 38, 0.65)');
-  fireGrad.addColorStop(1, 'rgba(220, 38, 38, 0.05)');
-  ctx.fillStyle = fireGrad;
-  ctx.fill();
-
-  // Llamaradas turbulentas mezclando azul cian y fuego naranja/amarillo
-  const count = Math.max(10, Math.round(28 * scale));
-  for (let i = 0; i < count; i++) {
-    const t = ((frameCount * 8 + i * 29) % Math.max(24, length)) / Math.max(24, length);
-    const fx = t * length;
-    const maxSpread = 12 + t * innerHalf;
-    const wave = Math.sin(frameCount * 0.35 + i * 1.9) * maxSpread * 0.78;
-    const radius = (8 + t * 20) * Math.max(0.5, scale);
-
-    ctx.beginPath();
-    ctx.arc(fx, wave, radius, 0, Math.PI * 2);
-    if (i % 3 === 0) {
-      ctx.fillStyle = 'rgba(0, 245, 212, 0.55)';
-    } else if (i % 3 === 1) {
-      ctx.fillStyle = 'rgba(251, 146, 60, 0.65)';
-    } else {
-      ctx.fillStyle = 'rgba(254, 240, 138, 0.72)';
-    }
-    ctx.fill();
-  }
-
-  ctx.restore();
-}
-
 function drawEnemies() {
   const animFrame = Math.floor(frameCount / 10) % 2;
+  const renderers = window.ENEMY_RENDERERS || {};
+
   enemies.forEach((enemy) => {
     if (!enemy.alive) return;
-    const cx = enemy.x + enemy.size / 2, cy = enemy.y + enemy.size / 2;
+    const cx = enemy.x + enemy.size / 2;
+    const cy = enemy.y + enemy.size / 2;
     const jumpZ = enemy.jumpZ || 0;
+    const drawY = enemy.y - jumpZ;
+    const flipX = !enemy.facingRight;
 
-    if (enemy.type === 'greatsword_boss' && enemy.phase === 2 && enemy.aiState === 'p2_warn') {
-      const blink = Math.floor(frameCount / 3) % 2 === 0;
-      ctx.fillStyle = blink ? 'rgba(239, 68, 68, 0.42)' : 'rgba(250, 204, 21, 0.25)';
-      if (enemy.chariotAxis === 'h') {
-        ctx.fillRect(TILE_SIZE, enemy.chariotLaneY - 6, MAP_WIDTH - TILE_SIZE * 2, enemy.size + 12);
-      } else {
-        ctx.fillRect(enemy.chariotLaneX - 6, TILE_SIZE, enemy.size + 12, MAP_HEIGHT - TILE_SIZE * 2);
+    // 1. Delegar al renderer propio si este enemigo/jefe tiene módulo aislado
+    if (renderers[enemy.type]) {
+      const res = renderers[enemy.type](ctx, enemy, { cx, cy, drawY, flipX, jumpZ, animFrame });
+      const skipHud = (typeof res === 'object' && res !== null) ? res.skipHud : !!enemy.dormant;
+      if (res) {
+        drawEnemyEffectsAndHud(enemy, cx, cy, drawY, jumpZ, skipHud);
+        return;
       }
-      return;
     }
 
     if (enemy.isOffscreen) return;
 
-    if ((enemy.type === 'colossus' || (enemy.type === 'greatsword_boss' && enemy.phase === 1)) && enemy.isAirborne) {
-      const pulseR = enemy.type === 'colossus' ? 124 : 48;
-      ctx.beginPath();
-      ctx.arc(cx, cy, pulseR, 0, Math.PI * 2);
-      ctx.fillStyle = Math.floor(frameCount / 4) % 2 === 0 ? 'rgba(239, 68, 68, 0.25)' : 'rgba(220, 38, 38, 0.14)';
-      ctx.fill();
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      const maxT = enemy.type === 'colossus' ? 72 : 58;
-      const shadowScale = Math.max(0.45, 1 - (enemy.stateTimer / maxT) * 0.55);
-      ctx.beginPath();
-      ctx.ellipse(cx, cy, 32 * shadowScale, 16 * shadowScale, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
-      ctx.fill();
-      return;
-    }
-
-    if (enemy.type === 'anomaly_architect' && enemy.aiState === 'blinkWarn') {
-      ctx.beginPath();
-      ctx.arc(enemy.blinkTargetX + enemy.size / 2, enemy.blinkTargetY + enemy.size / 2, 68, 0, Math.PI * 2);
-      ctx.fillStyle = Math.floor(frameCount / 3) % 2 === 0 ? 'rgba(244, 63, 94, 0.32)' : 'rgba(0, 245, 212, 0.22)';
-      ctx.fill();
-      ctx.strokeStyle = '#00f5d4';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-
-    if (enemy.type === 'anomaly_architect' && enemy.aiState === 'crossWarn') {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)';
-      ctx.lineWidth = 12;
-      [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4].forEach((ang) => {
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(ang) * 520, cy + Math.sin(ang) * 520);
-        ctx.stroke();
-      });
-      ctx.restore();
-    }
-
-    if (enemy.type === 'greatsword_boss' && enemy.phase === 1 && enemy.aiState === 'asteriskWarn') {
-      ctx.save();
-      ctx.strokeStyle = Math.floor(frameCount / 3) % 2 === 0 ? 'rgba(239, 68, 68, 0.65)' : 'rgba(250, 204, 21, 0.45)';
-      ctx.lineWidth = 14;
-      for (let a = 0; a < 8; a++) {
-        const ang = (Math.PI / 4) * a;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(ang) * 750, cy + Math.sin(ang) * 750);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    if (enemy.type === 'greatsword_boss' && enemy.phase === 1 && enemy.patternScanned) {
-      if (enemy.aiState === 'meleeWindup' || enemy.aiState === 'slashWindup') {
-        const len = enemy.aiState === 'slashWindup' ? 165 : 75;
-        ctx.save();
-        ctx.setLineDash([6, 6]);
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + enemy.slashDirX * len, cy + enemy.slashDirY * len);
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-        ctx.restore();
-      } else if (enemy.aiState === 'throwWindup') {
-        ctx.save();
-        ctx.setLineDash([6, 6]);
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + enemy.throwDirX * 260, cy + enemy.throwDirY * 260);
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    if (enemy.type === 'trex_boss' && enemy.aiState === 'chargeWindup' && enemy.patternScanned) {
-      ctx.save();
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + enemy.chargeDirX * 420, cy + enemy.chargeDirY * 420);
-      ctx.strokeStyle = '#00f5d4';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    if (enemy.type === 'trex_boss' && (enemy.aiState === 'tailWindup' || enemy.aiState === 'tailWhip')) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, 135, 0, Math.PI * 2);
-      ctx.fillStyle = enemy.aiState === 'tailWhip' ? 'rgba(0, 245, 212, 0.32)' : 'rgba(239, 68, 68, 0.18)';
-      ctx.fill();
-      ctx.strokeStyle = '#00f5d4';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-    }
-
-    if (enemy.type === 'mace_boss' && (enemy.aiState === 'windup' || enemy.aiState === 'spin') && enemy.patternScanned) {
-      ctx.save();
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + enemy.spinDirX * 180, cy + enemy.spinDirY * 180);
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    if ((enemy.type === 'valkyrie_archer' && enemy.aiState === 'aim' && enemy.patternScanned) ||
-        (enemy.type === 'valkyrie_lancer' && enemy.aiState === 'windup' && enemy.patternScanned)) {
-      const dX = enemy.type === 'valkyrie_archer' ? enemy.aimDirX : enemy.lungeDirX;
-      const dY = enemy.type === 'valkyrie_archer' ? enemy.aimDirY : enemy.lungeDirY;
-      const len = enemy.type === 'valkyrie_archer' ? 320 : 140;
-      ctx.save();
-      ctx.setLineDash([5, 5]);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + dX * len, cy + dY * len);
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
-      ctx.restore();
-    }
-
+    // 2. Renderizado estándar para enemigos simples
     if (enemy.type === 'raptor' && enemy.aiState === 'windup' && enemy.patternScanned) {
       ctx.save();
       ctx.setLineDash([6, 6]);
@@ -387,328 +228,58 @@ function drawEnemies() {
       ctx.restore();
     }
 
-    if (enemy.type === 'colossus' && enemy.aiState === 'rockWindup' && enemy.patternScanned) {
-      ctx.save();
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + enemy.rockDirX * 360, cy + enemy.rockDirY * 360);
-      ctx.strokeStyle = Math.floor(frameCount / 3) % 2 === 0 ? '#ef4444' : '#facc15';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    if (enemy.type === 'colossus' && enemy.aiState === 'windup') {
-      ctx.beginPath();
-      ctx.arc(cx, cy, 120, 0, Math.PI * 2);
-      ctx.fillStyle = Math.floor(frameCount / 4) % 2 === 0 ? 'rgba(239, 68, 68, 0.25)' : 'rgba(250, 204, 21, 0.18)';
-      ctx.fill();
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-
-    if (enemy.type === 'colossus' && enemy.aiState === 'slam' && enemy.spikes) {
-      enemy.spikes.forEach((s) => {
-        ctx.fillStyle = '#475569';
-        ctx.fillRect(s.x - 7, s.y - 6, 14, 14);
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillRect(s.x - 5, s.y - 14, 10, 12);
-        ctx.fillStyle = '#e2e8f0';
-        ctx.fillRect(s.x - 2, s.y - 20, 4, 8);
-      });
-    }
-
     ctx.fillStyle = jumpZ > 0 ? 'rgba(0, 0, 0, 0.5)' : 'rgba(0, 0, 0, 0.38)';
-    if (enemy.type === 'trex_boss') {
-      ctx.fillRect(enemy.x - 58, enemy.y + enemy.size - 6, enemy.size + 116, 12);
-    } else if (enemy.type === 'colossus') {
-      ctx.fillRect(enemy.x - 24, enemy.y + enemy.size - 6, enemy.size + 48, 10);
+    ctx.fillRect(enemy.x + 3, enemy.y + enemy.size - 4, enemy.size - 6, 6);
+
+    let sprite, palette, pxSize = 2;
+    if (enemy.type === 'void_golem') {
+      sprite = animFrame === 0 ? VOID_GOLEM_1 : VOID_GOLEM_2;
+      palette = VOID_GOLEM_PALETTE;
+      pxSize = 2.1;
+    } else if (enemy.type === 'chrono_wraith') {
+      sprite = animFrame === 0 ? WRAITH_1 : WRAITH_2;
+      palette = WRAITH_PALETTE;
+    } else if (enemy.type === 'raptor') {
+      sprite = jumpZ > 0 ? RAPTOR_2 : (animFrame === 0 ? RAPTOR_1 : RAPTOR_2);
+      palette = RAPTOR_PALETTE;
+      pxSize = 2.1;
+    } else if (enemy.type === 'gladiator') {
+      sprite = animFrame === 0 ? KNIGHT_1 : KNIGHT_2;
+      palette = enemy.faction === 'blue' ? KNIGHT_BLUE_PALETTE : KNIGHT_RED_PALETTE;
+    } else if (enemy.subType === 'stalker') {
+      sprite = animFrame === 0 ? STALKER_1 : STALKER_2;
+      palette = STALKER_PALETTE;
+    } else if (enemy.subType === 'hopper') {
+      sprite = jumpZ > 0 ? HOPPER_2 : (animFrame === 0 ? HOPPER_1 : HOPPER_2);
+      palette = HOPPER_PALETTE;
+    } else if (enemy.subType === 'scarab') {
+      sprite = animFrame === 0 ? SCARAB_1 : SCARAB_2;
+      palette = SCARAB_PALETTE;
+    } else if (enemy.subType === 'custodian') {
+      sprite = animFrame === 0 ? CUSTODIAN_1 : CUSTODIAN_2;
+      palette = CUSTODIAN_PALETTE;
+    } else if (enemy.type === 'guardian') {
+      sprite = animFrame === 0 ? GUARDIAN_1 : GUARDIAN_2;
+      palette = GUARDIAN_PALETTE;
     } else {
-      ctx.fillRect(enemy.x + 3, enemy.y + enemy.size - 4, enemy.size - 6, 6);
+      sprite = animFrame === 0 ? BEAST_1 : BEAST_2;
+      palette = BEAST_PALETTE;
     }
 
-    const drawY = enemy.y - jumpZ;
-    const flipX = !enemy.facingRight;
+    if (enemy.subType === 'custodian' || enemy.type === 'chrono_wraith') ctx.globalAlpha = 0.85;
 
-    // Renderizado de cuerpo completo (196px consistentes) para las 5 poses del T-Rex
-    if (enemy.type === 'trex_boss' && TREX_POSES.idle.ready) {
-      let poseKey = 'idle';
-      if (enemy.aiState === 'stunned') {
-        poseKey = 'stunned';
-      } else if (enemy.aiState === 'chargeWindup' || enemy.aiState === 'charge') {
-        poseKey = 'charge';
-      } else if (enemy.aiState === 'flameWindup' || enemy.aiState === 'flameBreath' || enemy.aiState === 'rapidFireballs') {
-        poseKey = 'fire';
-      } else if (enemy.aiState === 'tailWindup' || enemy.aiState === 'tailWhip') {
-        poseKey = 'tail';
-      }
-
-      const pose = (TREX_POSES[poseKey] && TREX_POSES[poseKey].ready)
-        ? TREX_POSES[poseKey]
-        : TREX_POSES.idle;
-
-      const targetH = 196;
-      const targetW = Math.round(targetH * (pose.w / pose.h));
-      const bobY = (poseKey === 'idle' && animFrame === 1) ? -3 : 0;
-      const offsetX = poseKey === 'fire' ? targetW * 0.16 : 0;
-
-      ctx.save();
-      ctx.translate(cx, drawY + enemy.size + bobY);
-      if (flipX) ctx.scale(-1, 1);
-
-      ctx.globalCompositeOperation = 'source-over';
-      if (enemy.hitFlash > 0) {
-        ctx.filter = 'brightness(2.4)';
-      }
-
-      ctx.drawImage(pose.img, -targetW / 2 + offsetX, -targetH, targetW, targetH);
-      ctx.restore();
-
-      if (enemy.aiState === 'flameWindup' || enemy.aiState === 'flameBreath') {
-        drawTrexFlameCone(enemy, cx, cy);
-      }
+    if (enemy.hitFlash > 0) {
+      const whitePal = {};
+      Object.keys(palette).forEach(k => whitePal[k] = k === 'O' ? '#0f172a' : '#ffffff');
+      drawCenteredSprite(ctx, sprite, whitePal, enemy.x, enemy.y, enemy.size, pxSize, flipX, jumpZ);
+    } else if (enemy.aiState === 'windup' && Math.floor(frameCount / 4) % 2 === 0) {
+      const ragePal = { ...palette, G: '#ef4444', B: '#ef4444', D: '#991b1b', S: '#fca5a5', R: '#ef4444' };
+      drawCenteredSprite(ctx, sprite, ragePal, enemy.x, enemy.y, enemy.size, pxSize, flipX, jumpZ);
     } else {
-      let sprite, palette, pxSize = 2;
-      if (enemy.type === 'colossus') {
-        sprite = enemy.dormant ? COLOSSUS_1 : (animFrame === 0 ? COLOSSUS_1 : COLOSSUS_2);
-        palette = enemy.dormant
-          ? { O: '#0f172a', G: '#64748b', B: '#475569', D: '#334155', S: '#94a3b8', E: '#1e293b', C: '#0f172a', T: '#475569', R: '#334155', F: '#475569', Y: '#64748b' }
-          : COLOSSUS_PALETTE;
-        pxSize = 4.2;
-      } else if (enemy.type === 'anomaly_architect') {
-        sprite = animFrame === 0 ? ARCHITECT_1 : ARCHITECT_2;
-        palette = ARCHITECT_PALETTE;
-        pxSize = 3.2;
-      } else if (enemy.type === 'void_golem') {
-        sprite = animFrame === 0 ? VOID_GOLEM_1 : VOID_GOLEM_2;
-        palette = VOID_GOLEM_PALETTE;
-        pxSize = 2.1;
-      } else if (enemy.type === 'chrono_wraith') {
-        sprite = animFrame === 0 ? WRAITH_1 : WRAITH_2;
-        palette = WRAITH_PALETTE;
-        pxSize = 2;
-      } else if (enemy.type === 'mace_boss') {
-        sprite = animFrame === 0 ? MACE_BOSS_1 : MACE_BOSS_2;
-        palette = MACE_BOSS_PALETTE;
-        pxSize = 2.1;
-      } else if (enemy.type === 'valkyrie_archer') {
-        sprite = animFrame === 0 ? ARCHER_1 : ARCHER_2;
-        palette = ARCHER_PALETTE;
-        pxSize = 2;
-      } else if (enemy.type === 'valkyrie_lancer') {
-        sprite = animFrame === 0 ? LANCER_1 : LANCER_2;
-        palette = LANCER_PALETTE;
-        pxSize = 2;
-      } else if (enemy.type === 'greatsword_boss') {
-        if (enemy.phase === 1) {
-          sprite = animFrame === 0 ? GREATSWORD_1 : GREATSWORD_2;
-          palette = GREATSWORD_PALETTE;
-          pxSize = 2.3;
-        } else {
-          sprite = animFrame === 0 ? CHAMPION_BARE_1 : CHAMPION_BARE_2;
-          palette = CHAMPION_BARE_PALETTE;
-          pxSize = 2.1;
-        }
-      } else if (enemy.type === 'raptor') {
-        sprite = jumpZ > 0 ? RAPTOR_2 : (animFrame === 0 ? RAPTOR_1 : RAPTOR_2);
-        palette = RAPTOR_PALETTE;
-        pxSize = 2.1;
-      } else if (enemy.type === 'gladiator') {
-        sprite = animFrame === 0 ? KNIGHT_1 : KNIGHT_2;
-        palette = enemy.faction === 'blue' ? KNIGHT_BLUE_PALETTE : KNIGHT_RED_PALETTE;
-        pxSize = 2;
-      } else if (enemy.subType === 'stalker') {
-        sprite = animFrame === 0 ? STALKER_1 : STALKER_2;
-        palette = STALKER_PALETTE;
-        pxSize = 2;
-      } else if (enemy.subType === 'hopper') {
-        sprite = jumpZ > 0 ? HOPPER_2 : (animFrame === 0 ? HOPPER_1 : HOPPER_2);
-        palette = HOPPER_PALETTE;
-        pxSize = 2;
-      } else if (enemy.subType === 'scarab') {
-        sprite = animFrame === 0 ? SCARAB_1 : SCARAB_2;
-        palette = SCARAB_PALETTE;
-        pxSize = 2;
-      } else if (enemy.subType === 'custodian') {
-        sprite = animFrame === 0 ? CUSTODIAN_1 : CUSTODIAN_2;
-        palette = CUSTODIAN_PALETTE;
-        pxSize = 2;
-      } else if (enemy.type === 'guardian') {
-        sprite = animFrame === 0 ? GUARDIAN_1 : GUARDIAN_2;
-        palette = GUARDIAN_PALETTE;
-        pxSize = 2;
-      } else {
-        sprite = animFrame === 0 ? BEAST_1 : BEAST_2;
-        palette = BEAST_PALETTE;
-        pxSize = 2;
-      }
-
-      if (enemy.subType === 'custodian' || enemy.type === 'chrono_wraith') ctx.globalAlpha = 0.85;
-
-      if (enemy.type === 'greatsword_boss' && enemy.phase === 2) {
-        const horseSpr = animFrame === 0 ? HORSE_1 : HORSE_2;
-        const hOffset = enemy.facingRight ? 28 : -28;
-        drawCenteredSprite(ctx, horseSpr, HORSE_PALETTE, enemy.x + hOffset, enemy.y - 10, enemy.size, 2, flipX, jumpZ);
-        drawCenteredSprite(ctx, horseSpr, HORSE_PALETTE, enemy.x + hOffset, enemy.y + 10, enemy.size, 2, flipX, jumpZ);
-
-        ctx.strokeStyle = '#eab308';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + hOffset, cy - 4);
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + hOffset, cy + 12);
-        ctx.stroke();
-
-        ctx.fillStyle = '#78350f';
-        ctx.fillRect(enemy.x + 2, enemy.y + 10, enemy.size - 4, enemy.size - 10);
-        ctx.strokeStyle = '#eab308';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(enemy.x + 2, enemy.y + 10, enemy.size - 4, enemy.size - 10);
-      }
-
-      if (enemy.hitFlash > 0) {
-        const whitePal = {};
-        Object.keys(palette).forEach(k => whitePal[k] = k === 'O' ? '#0f172a' : '#ffffff');
-        drawCenteredSprite(ctx, sprite, whitePal, enemy.x, enemy.y, enemy.size, pxSize, flipX, jumpZ);
-      } else if ((enemy.aiState === 'windup' || enemy.aiState === 'rockWindup' || enemy.aiState === 'jumpWindup' || enemy.aiState === 'chargeWindup' || enemy.aiState === 'meleeWindup' || enemy.aiState === 'slashWindup' || enemy.aiState === 'p3_lungeWindup' || enemy.aiState === 'volleyWindup') &&
-                 Math.floor(frameCount / 4) % 2 === 0) {
-        const ragePal = (enemy.type === 'colossus' || enemy.type === 'anomaly_architect')
-          ? { ...palette, E: '#ef4444', C: '#a855f7', Y: '#ef4444', S: '#fca5a5', W: '#ef4444' }
-          : { ...palette, G: '#ef4444', B: '#ef4444', D: '#991b1b', S: '#fca5a5', R: '#ef4444' };
-        drawCenteredSprite(ctx, sprite, ragePal, enemy.x, enemy.y, enemy.size, pxSize, flipX, jumpZ);
-      } else {
-        drawCenteredSprite(ctx, sprite, palette, enemy.x, enemy.y, enemy.size, pxSize, flipX, jumpZ);
-      }
+      drawCenteredSprite(ctx, sprite, palette, enemy.x, enemy.y, enemy.size, pxSize, flipX, jumpZ);
     }
 
     ctx.globalAlpha = 1;
-
-    if (enemy.type === 'trex_boss' && enemy.aiState !== 'stunned') {
-      ctx.beginPath();
-      ctx.arc(cx, cy, 62, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(168, 85, 247, 0.42)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-
-    if (enemy.type === 'trex_boss' && enemy.aiState === 'stunned') {
-      for (let st = 0; st < 4; st++) {
-        const sa = frameCount * 0.16 + (Math.PI * 2 / 4) * st;
-        const sx = cx + Math.cos(sa) * 30;
-        const sy = enemy.y - 96 + Math.sin(sa) * 5;
-        ctx.fillStyle = '#c084fc';
-        ctx.fillRect(sx - 3, sy - 3, 6, 6);
-      }
-    }
-
-    if (enemy.type === 'greatsword_boss' && enemy.phase === 3) {
-      const shieldX = enemy.facingRight ? enemy.x + enemy.size - 4 : enemy.x - 6;
-      ctx.fillStyle = enemy.shieldFlash > 0 ? '#ffffff' : '#64748b';
-      ctx.fillRect(shieldX, enemy.y + 6, 10, 18);
-      ctx.strokeStyle = '#eab308';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(shieldX, enemy.y + 6, 10, 18);
-
-      const swordX = enemy.facingRight ? enemy.x - 4 : enemy.x + enemy.size + 2;
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(swordX, enemy.y + 4, 3, 16);
-
-      if (enemy.aiState === 'p3_stunned') {
-        for (let st = 0; st < 3; st++) {
-          const sa = frameCount * 0.15 + (Math.PI * 2 / 3) * st;
-          const sx = cx + Math.cos(sa) * 14;
-          const sy = enemy.y - 12 + Math.sin(sa) * 4;
-          ctx.fillStyle = '#facc15';
-          ctx.fillRect(sx - 2, sy - 2, 4, 4);
-        }
-      }
-    }
-
-    if (enemy.type === 'mace_boss') {
-      const distMace = enemy.aiState === 'spin' ? 38 : 20;
-      const mx = cx + Math.cos(enemy.maceAngle || 0) * distMace;
-      const my = cy + Math.sin(enemy.maceAngle || 0) * distMace;
-
-      if (enemy.aiState === 'spin') {
-        ctx.beginPath();
-        ctx.arc(cx, cy, 42, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-      }
-
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(mx, my);
-      ctx.stroke();
-
-      ctx.fillStyle = '#1e293b';
-      ctx.beginPath(); ctx.arc(mx, my, 8, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(mx - 10, my - 1, 20, 2);
-      ctx.fillRect(mx - 1, my - 10, 2, 20);
-
-      if (enemy.aiState === 'dizzy') {
-        for (let st = 0; st < 3; st++) {
-          const sa = frameCount * 0.14 + (Math.PI * 2 / 3) * st;
-          const sx = cx + Math.cos(sa) * 14;
-          const sy = enemy.y - 12 + Math.sin(sa) * 4;
-          ctx.fillStyle = '#facc15';
-          ctx.fillRect(sx - 2, sy - 2, 4, 4);
-        }
-      }
-    }
-
-    if (enemy.type === 'valkyrie_archer') {
-      const bx = enemy.facingRight ? enemy.x + enemy.size : enemy.x - 4;
-      ctx.strokeStyle = '#eab308';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(bx, cy, 9, enemy.facingRight ? -1.2 : 1.9, enemy.facingRight ? 1.2 : 4.3);
-      ctx.stroke();
-    }
-
-    if (enemy.type === 'valkyrie_lancer') {
-      const lx = enemy.aiState === 'lunge' ? cx + enemy.lungeDirX * 28 : (enemy.facingRight ? enemy.x + enemy.size + 14 : enemy.x - 14);
-      const ly = enemy.aiState === 'lunge' ? cy + enemy.lungeDirY * 28 : cy;
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(lx, ly);
-      ctx.stroke();
-    }
-
-    if (enemy.type === 'greatsword_boss' && enemy.phase === 1 && enemy.aiState !== 'throwWindup') {
-      ctx.save();
-      ctx.translate(cx, cy);
-      const isSwinging = enemy.aiState === 'meleeSwing' || enemy.aiState === 'slashSwing';
-      const swordAngle = isSwinging
-        ? Math.atan2(enemy.slashDirY, enemy.slashDirX)
-        : (enemy.facingRight ? -0.45 : Math.PI + 0.45);
-
-      if (isSwinging) {
-        ctx.beginPath();
-        ctx.arc(0, 0, 46, swordAngle - 0.9, swordAngle + 0.9);
-        ctx.strokeStyle = 'rgba(249, 115, 22, 0.55)';
-        ctx.lineWidth = 12;
-        ctx.stroke();
-      }
-
-      ctx.rotate(swordAngle);
-      ctx.fillStyle = '#f97316';
-      ctx.fillRect(10, -8, 4, 16);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(14, -4, 34, 8);
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(14, -1, 32, 2);
-      ctx.restore();
-    }
 
     if (enemy.type === 'gladiator') {
       const isSwinging = enemy.swordTimer > 0;
@@ -731,27 +302,6 @@ function drawEnemies() {
       }
     }
 
-    if (enemy.interferenceTimer > 0) {
-      ctx.strokeStyle = Math.floor(frameCount / 3) % 2 === 0 ? '#00f5d4' : '#38bdf8';
-      ctx.lineWidth = 1.5;
-      for (let s = 0; s < 3; s++) {
-        const sx = enemy.x + ((frameCount * 7 + s * 13) % enemy.size);
-        const sy = drawY + ((frameCount * 5 + s * 17) % enemy.size);
-        ctx.beginPath();
-        ctx.moveTo(sx - 3, sy);
-        ctx.lineTo(sx + 1, sy - 3);
-        ctx.lineTo(sx + 4, sy + 2);
-        ctx.stroke();
-      }
-    }
-
-    if (enemy.type === 'colossus' && enemy.aiState === 'rockWindup') {
-      ctx.fillStyle = '#57534e';
-      ctx.fillRect(cx - 8, enemy.y - 68, 16, 14);
-      ctx.fillStyle = '#a8a29e';
-      ctx.fillRect(cx - 5, enemy.y - 66, 10, 9);
-    }
-
     if (enemy.type === 'raptor' && (enemy.aiState === 'charge' || enemy.aiState === 'zCharge1' || enemy.aiState === 'zCharge2' || enemy.aiState === 'zCharge3')) {
       let dX = enemy.chargeDirX, dY = enemy.chargeDirY;
       if (enemy.aiState === 'zCharge1') { dX = enemy.zDir1X; dY = enemy.zDir1Y; }
@@ -768,32 +318,52 @@ function drawEnemies() {
       }
     }
 
-    if (enemy.dormant) return;
-
-    const spriteH = enemy.type === 'trex_boss' ? 196 : enemy.size;
-    const spriteTop = drawY + enemy.size - spriteH;
-    const barW = enemy.isBoss ? 72 : 28, barH = enemy.isBoss ? 6 : 4;
-    const barX = cx - barW / 2;
-    const barY = spriteTop < 38 ? drawY + enemy.size + 8 : spriteTop - 10;
-    const hpRatio = Math.max(0, enemy.hp / enemy.maxHp);
-
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-    ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
-    ctx.fillStyle = (enemy.type === 'trex_boss' || enemy.type === 'anomaly_architect') ? '#00f5d4' : (enemy.isBoss ? '#f97316' : '#ef4444');
-    ctx.fillRect(barX, barY, barW * hpRatio, barH);
-
-    if (enemy.scanned && enemy.name) {
-      ctx.font = enemy.isBoss ? 'bold 10px monospace' : '9px monospace';
-      ctx.textAlign = 'center';
-      const textW = ctx.measureText(enemy.name).width;
-      const nameY = spriteTop < 38 ? barY + 18 : barY - 5;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-      ctx.fillRect(cx - textW / 2 - 3, nameY - 9, textW + 6, 12);
-      ctx.fillStyle = enemy.isBoss ? '#facc15' : '#00f5d4';
-      ctx.fillText(enemy.name, cx, nameY);
-      ctx.textAlign = 'left';
-    }
+    drawEnemyEffectsAndHud(enemy, cx, cy, drawY, jumpZ, !!enemy.dormant);
   });
+}
+
+function drawEnemyEffectsAndHud(enemy, cx, cy, drawY, jumpZ, skipHud) {
+  ctx.globalAlpha = 1;
+
+  if (enemy.interferenceTimer > 0) {
+    ctx.strokeStyle = Math.floor(frameCount / 3) % 2 === 0 ? '#00f5d4' : '#38bdf8';
+    ctx.lineWidth = 1.5;
+    for (let s = 0; s < 3; s++) {
+      const sx = enemy.x + ((frameCount * 7 + s * 13) % enemy.size);
+      const sy = drawY + ((frameCount * 5 + s * 17) % enemy.size);
+      ctx.beginPath();
+      ctx.moveTo(sx - 3, sy);
+      ctx.lineTo(sx + 1, sy - 3);
+      ctx.lineTo(sx + 4, sy + 2);
+      ctx.stroke();
+    }
+  }
+
+  if (skipHud) return;
+
+  const spriteH = enemy.type === 'trex_boss' ? 196 : (enemy.type === 'sandworm_boss' ? 216 : enemy.size);
+  const spriteTop = drawY + enemy.size - spriteH;
+  const barW = enemy.isBoss ? 72 : 28, barH = enemy.isBoss ? 6 : 4;
+  const barX = cx - barW / 2;
+  const barY = spriteTop < 38 ? drawY + enemy.size + 8 : spriteTop - 10;
+  const hpRatio = Math.max(0, enemy.hp / enemy.maxHp);
+
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+  ctx.fillStyle = (enemy.type === 'trex_boss' || enemy.type === 'anomaly_architect') ? '#00f5d4' : (enemy.type === 'sandworm_boss' ? '#a855f7' : (enemy.isBoss ? '#f97316' : '#ef4444'));
+  ctx.fillRect(barX, barY, barW * hpRatio, barH);
+
+  if (enemy.scanned && enemy.name) {
+    ctx.font = enemy.isBoss ? 'bold 10px monospace' : '9px monospace';
+    ctx.textAlign = 'center';
+    const textW = ctx.measureText(enemy.name).width;
+    const nameY = spriteTop < 38 ? barY + 18 : barY - 5;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fillRect(cx - textW / 2 - 3, nameY - 9, textW + 6, 12);
+    ctx.fillStyle = enemy.isBoss ? '#facc15' : '#00f5d4';
+    ctx.fillText(enemy.name, cx, nameY);
+    ctx.textAlign = 'left';
+  }
 }
 
 function drawWeapon() {

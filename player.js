@@ -50,6 +50,17 @@ function activateSpecialAbility() {
     return;
   }
 
+  // 1B. ESPECIAL ESCARABAJO: Otorga +2 de Escudo Escarabajo sobre los corazones + pulso protector
+  if (equippedSpecial === 'scarab') {
+    specialEnergy = 0;
+    const shieldGain = 2;
+    player.armor = Math.min(player.maxHp, (player.armor || 0) + shieldGain);
+    player.invincibleTimer = Math.max(player.invincibleTimer, 24);
+    playTone(520, 'triangle', 0.16, 0.14, 880);
+    showMessage(`¡ESCUDO ESCARABAJO! +${shieldGain} coraza dorada sobre tus corazones.`, 170);
+    return;
+  }
+
   // 2. ESPECIAL COLOSO: Arroja las rocas flotantes hacia el enemigo más cercano (o al frente si no hay)
   if (equippedSpecial === 'colossus') {
     const stones = getOrbitingStones().filter(s => s.active);
@@ -119,7 +130,7 @@ function activateSpecialAbility() {
       }
     }
     enemies.forEach((e) => {
-      if (!e.alive || e.dormant || e.isAirborne) return;
+      if (!e.alive || e.dormant || e.isAirborne || e.isOffscreen) return;
       const d = Math.hypot((e.x + e.size / 2) - cx, (e.y + e.size / 2) - cy);
       if (d < 85) {
         damageEnemy(e, ((e.x + e.size / 2) - cx) / (d || 1), ((e.y + e.size / 2) - cy) / (d || 1), false, 'greatsword', 2);
@@ -153,7 +164,7 @@ function activateSpecialAbility() {
 
 window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
-  const devKeys = ['f1', 'f2', 'f3', 'f4', 'f6', 'f7', 'f8', 'f9', 'f10', 'f11'];
+  const devKeys = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f10', 'f11'];
   if (key === 'tab' || key === ' ' || devKeys.includes(key)) e.preventDefault();
   keys[key] = true;
 
@@ -161,12 +172,18 @@ window.addEventListener('keydown', (e) => {
   if (key === 'f2') { jumpToEraDev(0, 'stampede'); return; }
   if (key === 'f3') { jumpToEraDev(0, 'trex'); return; }
   if (key === 'f4') { jumpToEraDev(1, 'start'); return; }
+  if (key === 'f5') { jumpToEraDev(1, 'worm'); return; }
   if (key === 'f6') { jumpToEraDev(2, 'start'); return; }
   if (key === 'f7') { jumpToEraDev(2, 'wave1'); return; }
   if (key === 'f8') { jumpToEraDev(2, 'wave2'); return; }
   if (key === 'f9') { jumpToEraDev(2, 'boss'); return; }
   if (key === 'f10') { jumpToEraDev(3, 'start'); return; }
   if (key === 'f11') { jumpToEraDev(3, 'boss'); return; }
+  if (key === 'f12') {
+    e.preventDefault();
+    startBossRushMode();
+    return;
+  }
 
   if (gameState === 'ability_unlock') {
     if (unlockedAbilityData && unlockedAbilityData.lockTimer <= 0 && (key === 'enter' || key === ' ')) {
@@ -196,13 +213,17 @@ window.addEventListener('keydown', (e) => {
 
   if (gameState !== 'playing') return;
 
-  // Activar Habilidad Especial con [I] y rotar con [Z]
+  // Activar Habilidad Especial con [I] y alternar con [U] (anterior) / [O] (siguiente)
   if (key === 'i') {
     activateSpecialAbility();
     return;
   }
-  if (key === 'z') {
-    cycleSpecialAbility();
+  if (key === 'u') {
+    cycleSpecialAbility(-1);
+    return;
+  }
+  if (key === 'o') {
+    cycleSpecialAbility(1);
     return;
   }
 
@@ -517,6 +538,14 @@ function updatePlayerMovementAndPickups() {
 
   nearbyRock = findNearbyRock();
 
+  // Emboscada del Gusano de Arena Corrupto a mitad de camino hacia la brecha en Era 2
+  if (currentEraIndex === 1 && clue.collected && !era2WormSpawned) {
+    const distToRift = getDistanceTo(rift);
+    if (distToRift < 680 && typeof spawnEra2SandwormBoss === 'function') {
+      spawnEra2SandwormBoss();
+    }
+  }
+
   for (let i = mineParticles.length - 1; i >= 0; i--) {
     const pt = mineParticles[i];
     pt.x += pt.vx; pt.y += pt.vy; pt.life--;
@@ -532,9 +561,22 @@ function updatePlayerMovementAndPickups() {
 
   if (armorPickup && !armorPickup.collected && getDistanceTo(armorPickup) < 28) {
     armorPickup.collected = true;
-    player.armor = player.maxArmor;
-    playSound('clue');
-    showMessage('¡Equipaste ARMADURA DE ACERO! Tus corazones ahora son metálicos.', 260);
+    if (armorPickup.type === 'scarab') {
+      player.armor = Math.min(player.maxHp, (player.armor || 0) + 2);
+      unlockSpecialAbility('scarab');
+      triggerAbilityUnlock({
+        badge: 'RELIQUIA EGIPCIA OBTENIDA',
+        title: 'ESCUDO ESCARABAJO [I]',
+        color: '#eab308',
+        description: 'Recubre hasta 2 corazones con coraza de escarabajo que absorbe daño antes de perder vida.',
+        howToUse: 'PULSA [I] PARA RECARGAR TU ESCUDO | [U]/[O] PARA CAMBIAR DE HABILIDAD',
+        subHint: 'Ideal para resistir los golpes pesados de las Momias y del Coloso.'
+      });
+    } else {
+      player.armor = player.maxArmor;
+      playSound('clue');
+      showMessage('¡Equipaste ARMADURA DE ACERO! Tus corazones ahora son metálicos.', 260);
+    }
   }
 
   if (arenaHealPickup && !arenaHealPickup.collected && getDistanceTo(arenaHealPickup) < 28) {
@@ -684,7 +726,7 @@ function updatePlayerCombatAndPulse() {
 
     const stones = getOrbitingStones();
     enemies.forEach((enemy) => {
-      if (!enemy.alive || enemy.dormant || enemy.isAirborne || enemy.orbitHitCooldown > 0) return;
+      if (!enemy.alive || enemy.dormant || enemy.isAirborne || enemy.isOffscreen || enemy.orbitHitCooldown > 0) return;
       const eBox = { x: enemy.x, y: enemy.y, w: enemy.size, h: enemy.size };
       for (let i = 0; i < stones.length; i++) {
         const s = stones[i];
@@ -718,7 +760,7 @@ function updatePlayerCombatAndPulse() {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
 
-    if (p.kind === 'colossus_rock' && p.target && p.target.alive && !p.target.isAirborne) {
+    if (p.kind === 'colossus_rock' && p.target && p.target.alive && !p.target.isAirborne && !p.target.isOffscreen) {
       const tx = p.target.x + p.target.size / 2;
       const ty = p.target.y + p.target.size / 2;
       const dx = tx - (p.x + p.size / 2);
@@ -742,7 +784,7 @@ function updatePlayerCombatAndPulse() {
     const pBox = { x: p.x, y: p.y, w: p.size, h: p.size };
     for (let j = 0; j < enemies.length; j++) {
       const enemy = enemies[j];
-      if (!enemy.alive || enemy.isAirborne) continue;
+      if (!enemy.alive || enemy.isAirborne || enemy.isOffscreen) continue;
       if (rectsOverlap(pBox, { x: enemy.x, y: enemy.y, w: enemy.size, h: enemy.size })) {
         const mag = Math.hypot(p.vx, p.vy) || 1;
         damageEnemy(enemy, p.vx / mag, p.vy / mag, false, p.kind || 'stone', 1);
@@ -764,7 +806,7 @@ function updatePlayerCombatAndPulse() {
     const meleeDamage = equippedWeapon === 'greatsword' ? 2 : 1;
 
     enemies.forEach((enemy, index) => {
-      if (!enemy.alive || enemy.isAirborne || attack.hitEnemies.includes(index)) return;
+      if (!enemy.alive || enemy.isAirborne || enemy.isOffscreen || attack.hitEnemies.includes(index)) return;
       if (rectsOverlap(weaponBox, { x: enemy.x, y: enemy.y, w: enemy.size, h: enemy.size })) {
         attack.hitEnemies.push(index);
         damageEnemy(enemy, dirX, dirY, false, equippedWeapon, meleeDamage);
@@ -785,7 +827,7 @@ function updatePlayerCombatAndPulse() {
           playTone(760, 'sine', 0.05, 0.06, 420);
         }
         if ((enemy.type === 'raptor' || enemy.type === 'trex_boss' || enemy.type === 'colossus' ||
-             enemy.type === 'mace_boss' || enemy.type === 'valkyrie_archer' ||
+             enemy.type === 'sandworm_boss' || enemy.type === 'mace_boss' || enemy.type === 'valkyrie_archer' ||
              enemy.type === 'valkyrie_lancer' || enemy.type === 'greatsword_boss' ||
              enemy.type === 'anomaly_architect') &&
             !enemy.dormant && !enemy.patternScanned) {
@@ -805,7 +847,7 @@ function updatePlayerCombatAndPulse() {
             clueBoss.dormant = false;
             clueBoss.scanned = true;
             playSound('slam');
-            showMessage('¡ALERTA! El escaneo despertó al COLOSO DE RODAS. ¡Derrótalo!', 260);
+            showMessage('¡ALERTA! El escaneo despertó al COLOSO DE BRONCE. ¡Derrótalo!', 260);
           }
         } else if (currentEraIndex === 0 && era1Stage < 3) {
           showMessage('Una presencia titánica bloquea la señal. ¡Derrota al Velociraptor Alfa primero!', 190);
@@ -834,6 +876,11 @@ function updatePlayerCombatAndPulse() {
   }
 
   if (rift.revealed && getDistanceTo(rift) < 26) {
+    const activeBoss = enemies.find(e => e.alive && e.isBoss);
+    if (activeBoss) {
+      showMessage(`¡La brecha está bloqueada por ${activeBoss.name}! Derrótalo primero.`, 150);
+      return;
+    }
     playSound('portal');
     if (currentEraIndex + 1 < window.ERAS.length) loadEra(currentEraIndex + 1, true);
     else gameState = 'victory';

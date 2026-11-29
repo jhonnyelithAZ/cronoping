@@ -68,21 +68,18 @@ function destroyTilesAround(cx, cy, radius) {
 }
 
 function damageEnemy(enemy, pushDirX, pushDirY, silent = false, sourceType = 'melee', damageAmount = 1) {
-  if (enemy.dormant || enemy.isAirborne || enemy.isOffscreen) return;
+  if (enemy.dormant || enemy.isAirborne || enemy.isOffscreen || enemy.aiState === 'dying') return;
 
   if (enemy.type === 'trex_boss' && enemy.aiState !== 'stunned') {
-    playTone(210, 'square', 0.06, 0.1, 140);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       mineParticles.push({
         x: enemy.x + enemy.size / 2,
         y: enemy.y + enemy.size / 2,
-        vx: (Math.random() - 0.5) * 4,
-        vy: (Math.random() - 0.5) * 4,
-        life: 14
+        vx: (Math.random() - 0.5) * 3.5,
+        vy: (Math.random() - 0.5) * 3.5,
+        life: 12
       });
     }
-    showMessage('¡PIEL BLINDADA! Haz que choque contra el borde del mapa para aturdirlo.', 130);
-    return;
   }
 
   if (enemy.type === 'greatsword_boss' && enemy.phase === 2) {
@@ -136,9 +133,27 @@ function damageEnemy(enemy, pushDirX, pushDirY, silent = false, sourceType = 'me
       return;
     }
 
+    if (enemy.type === 'trex_boss' && enemy.aiState !== 'dying') {
+      enemy.hp = 0;
+      enemy.aiState = 'dying';
+      enemy.stateTimer = 85;
+      enemy.noContactDamage = true;
+      enemyProjectiles = [];
+      playSound('roar');
+      return;
+    }
+
     enemy.alive = false;
-    const onDefeat = window.ON_ENEMY_DEFEAT[enemy.type];
-    if (onDefeat) onDefeat(enemy);
+    if (typeof isBossRushActive !== 'undefined' && isBossRushActive && enemy.isBoss) {
+      enemyProjectiles = [];
+      player.hp = Math.min(player.maxHp, player.hp + 1);
+      specialEnergy = specialMaxEnergy;
+      playSound('clue');
+      showMessage(`¡${enemy.name} DERROTADO! (+1 ♥ y Energía Especial al 100%)`, 160);
+    } else {
+      const onDefeat = window.ON_ENEMY_DEFEAT[enemy.type];
+      if (onDefeat) onDefeat(enemy);
+    }
   }
 }
 
@@ -167,7 +182,15 @@ function updateEnemyProjectiles() {
   for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
     const b = enemyProjectiles[i];
 
-    if (b.kind === 'thrown_sword') {
+    if (b.kind === 'sand_tornado') {
+      const mag = Math.hypot(b.vx, b.vy) || 1;
+      const perpX = -b.vy / mag;
+      const perpY = b.vx / mag;
+      const wave = Math.sin(frameCount * 0.25 + (b.wobbleOffset || 0)) * 1.4;
+      b.x += b.vx + perpX * wave;
+      b.y += b.vy + perpY * wave;
+      b.life--;
+    } else if (b.kind === 'thrown_sword') {
       b.life--;
       b.spinAngle = (b.spinAngle || 0) + 0.28;
       if (b.life < 55 && b.owner && b.owner.alive) {

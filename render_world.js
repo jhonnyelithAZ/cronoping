@@ -103,19 +103,63 @@ function drawMap() {
           ctx.fillStyle = '#71717a'; ctx.fillRect(x + 8, y + 4, 16, 6); ctx.fillRect(x + 10, y + 10, 12, 16);
         }
       } else if (isDesert) {
-        ctx.fillStyle = '#d4a373'; ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-        if (tile === 0 && seed < 3) { ctx.fillStyle = '#c4915f'; ctx.fillRect(x + 8, y + 12, 6, 2); }
-        if (tile === 1) {
-          ctx.fillStyle = '#8c6239'; ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
-          ctx.fillStyle = '#a98467';
-          ctx.fillRect(x + 2, y + 2, 28, 12);
-          ctx.fillRect(x + 2, y + 16, 13, 14);
-          ctx.fillRect(x + 17, y + 16, 13, 14);
-        } else if (tile === 2) {
-          ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(x + 4, y + 25, 24, 6);
-          ctx.fillStyle = '#7f5539'; ctx.fillRect(x + 6, y + 4, 20, 24);
-          ctx.fillStyle = '#b08968'; ctx.fillRect(x + 8, y + 4, 16, 6); ctx.fillRect(x + 10, y + 10, 12, 16);
+      // Arena dorada con textura de dunas y losas antiguas
+      ctx.fillStyle = '#e0b16a';
+      ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+      if (tile === 0) {
+        if (seed < 3) {
+          ctx.fillStyle = '#cfa057';
+          ctx.fillRect(x + 6, y + 14, 14, 2);
+          ctx.fillRect(x + 12, y + 24, 8, 2);
+        } else if (seed === 8) {
+          // Losa de piedra caliza desgastada
+          ctx.fillStyle = '#d6be96';
+          ctx.fillRect(x + 5, y + 5, 22, 22);
+          ctx.strokeStyle = '#b5986b';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 5, y + 5, 22, 22);
         }
+      }
+
+      if (tile === 1) {
+        // Viviendas antiguas de adobe / muros egipcios desgastados
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(x + 2, y + 26, 28, 6);
+        ctx.fillStyle = '#9c7244';
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        ctx.fillStyle = '#bd925e';
+        ctx.fillRect(x + 2, y + 2, 28, 11);
+        ctx.fillRect(x + 2, y + 15, 13, 13);
+        ctx.fillRect(x + 17, y + 15, 13, 13);
+        // Grietas de ruina antigua
+        ctx.fillStyle = '#6e4c28';
+        ctx.fillRect(x + 10, y + 6, 2, 7);
+        ctx.fillRect(x + 21, y + 18, 2, 9);
+      } else if (tile === 2) {
+        // Pilar egipcio roto / obelisco desgastado
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(x + 4, y + 25, 24, 6);
+        ctx.fillStyle = '#8c6b43';
+        ctx.fillRect(x + 7, y + 7, 18, 21);
+        ctx.fillStyle = '#cbb082';
+        ctx.fillRect(x + 9, y + 7, 14, 15);
+        // Detalle jeroglífico turquesa/oro
+        ctx.fillStyle = '#0d9488';
+        ctx.fillRect(x + 14, y + 11, 4, 3);
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(x + 14, y + 16, 4, 3);
+      } else if (tile === 3) {
+        // Bloques escalonados de Pirámide Monumental en los bordes
+        ctx.fillStyle = '#b8863b';
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+        ctx.fillStyle = '#eab664';
+        ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, 12);
+        ctx.fillStyle = '#d49d4b';
+        ctx.fillRect(x + 2, y + 16, TILE_SIZE - 4, 13);
+        ctx.strokeStyle = '#7c531c';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+      }
       } else {
         ctx.fillStyle = '#3a6b35'; ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
         if (tile === 0) {
@@ -261,7 +305,30 @@ function drawArenaHealPickup() {
 function drawArmorPickup() {
   if (!armorPickup || armorPickup.collected) return;
   const x = armorPickup.x, y = armorPickup.y;
-  const bob = Math.sin(frameCount * 0.12) * 2;
+  const bob = Math.sin(frameCount * 0.12) * 2.5;
+
+  if (armorPickup.type === 'scarab') {
+    // Aura dorada y turquesa del Escudo Escarabajo
+    ctx.beginPath();
+    ctx.arc(x + 12, y + 12 + bob, 18, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+    ctx.fill();
+
+    // Patas del escarabajo
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(x + 3, y + 7 + bob, 18, 2);
+    ctx.fillRect(x + 2, y + 12 + bob, 20, 2);
+    ctx.fillRect(x + 3, y + 17 + bob, 18, 2);
+
+    // Caparazón dorado con núcleo turquesa
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(x + 6, y + 5 + bob, 12, 15);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(x + 8, y + 6 + bob, 8, 4);
+    ctx.fillStyle = '#14b8a6';
+    ctx.fillRect(x + 9, y + 11 + bob, 6, 7);
+    return;
+  }
 
   ctx.beginPath();
   ctx.arc(x + 12, y + 12 + bob, 16, 0, Math.PI * 2);

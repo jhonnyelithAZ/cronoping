@@ -165,20 +165,21 @@ function drawHUD() {
 
   for (let i = 0; i < player.maxHp; i++) {
     const hx = 20 + i * 30;
-    const hy = 34;
+    const hy = 31;
     const hasMetalCoat = i < player.armor && i < player.hp;
 
     if (hasMetalCoat) {
-      ctx.font = 'bold 21px monospace';
-      ctx.fillStyle = '#475569';
+      const isScarabShield = unlockedSpecials.includes('scarab') && currentEraIndex === 1;
+      ctx.font = '20px monospace';
+      ctx.fillStyle = isScarabShield ? '#78350f' : '#475569';
       ctx.fillText('♥', hx + 1, hy + 1);
-      ctx.fillStyle = '#cbd5e1';
+      ctx.fillStyle = isScarabShield ? '#facc15' : '#cbd5e1';
       ctx.fillText('♥', hx, hy);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(hx + 3, hy - 12, 3, 3);
+      ctx.fillStyle = isScarabShield ? '#14b8a6' : '#f8fafc';
+      ctx.fillRect(hx + 5, hy - 12, 5, 3);
     } else {
       ctx.font = '20px monospace';
-      ctx.fillStyle = i < player.hp ? (hasLivingEnergy ? '#00f5d4' : '#e63946') : '#334155';
+      ctx.fillStyle = i < player.hp ? (hasLivingEnergy ? '#00f5d4' : '#ef4444') : '#334155';
       ctx.fillText('♥', hx, hy);
     }
   }
