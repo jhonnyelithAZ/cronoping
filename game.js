@@ -1,8 +1,7 @@
-function update() {
+function updateGame() {
   frameCount++;
-
-  const targetZoom = gameState === 'ability_unlock' ? 2.3 : 1;
-  cameraZoom += (targetZoom - cameraZoom) * 0.18;
+  if (messageTimer > 0) messageTimer--;
+  if (screenShakeTimer > 0) screenShakeTimer--;
 
   if (gameState === 'ability_unlock') {
     if (unlockedAbilityData && unlockedAbilityData.lockTimer > 0) {
@@ -12,19 +11,22 @@ function update() {
   }
 
   if (gameState !== 'playing') return;
-  if (messageTimer > 0) messageTimer--;
-  if (colosseumGateTimer > 0) colosseumGateTimer--;
-  if (screenShakeTimer > 0) screenShakeTimer--;
 
   updatePlayerMovementAndPickups();
   updateLivingEnergyAndKamehameha();
-  updateEra1Stampede();
+
+  if (typeof updateBossRush === 'function' && isBossRushActive) {
+    updateBossRush();
+  } else {
+    if (typeof updateEra1Stampede === 'function') updateEra1Stampede();
+    if (typeof updateColosseumArena === 'function') updateColosseumArena();
+  }
+
   updateEnemies();
-  if (typeof updateBossRush === 'function') updateBossRush();
   updatePlayerCombatAndPulse();
 }
 
-function draw() {
+function renderGame() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
   if (gameState === 'title') {
@@ -33,56 +35,55 @@ function draw() {
   }
 
   ctx.save();
-  if (cameraZoom > 1.01) {
-    const px = player.x + player.size / 2;
-    const py = player.y + player.size / 2;
+  const shakeX = screenShakeTimer > 0 ? (Math.random() - 0.5) * 9 : 0;
+  const shakeY = screenShakeTimer > 0 ? (Math.random() - 0.5) * 9 : 0;
+
+  if (cameraZoom !== 1) {
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(cameraZoom, cameraZoom);
-    ctx.translate(-px, -py);
-  } else {
-    const shakeX = screenShakeTimer > 0 ? (Math.random() - 0.5) * 7 : 0;
-    const shakeY = screenShakeTimer > 0 ? (Math.random() - 0.5) * 7 : 0;
-    ctx.translate(-camera.x + shakeX, -camera.y + shakeY);
+    ctx.translate(-canvas.width / 2, -canvas.height / 2);
   }
 
+  ctx.translate(-Math.floor(camera.x) + shakeX, -Math.floor(camera.y) + shakeY);
+
   drawMap();
-  if (typeof drawBossRushCity === 'function') drawBossRushCity();
   drawStampede();
   drawBarbedWires();
+  drawCharger();
   drawFruitTree();
   drawPickaxePickup();
   drawSlingshotPickup();
   drawArmorPickup();
   drawArenaHealPickup();
   drawGreatswordPickup();
-  drawCharger();
+  drawMinePromptAndParticles();
   drawClue();
   drawRift();
   drawPulse();
-  drawEnemies();
   drawProjectiles();
   drawEnemyProjectiles();
+  drawEnemies();
+  drawOrbitingStones();
+  drawPlayer();
   drawWeapon();
   drawKamehameha();
-  drawPlayer();
-  drawOrbitingStones();
-  drawMinePromptAndParticles();
-  ctx.restore();
 
-  if (gameState === 'ability_unlock') {
-    drawAbilityUnlockModal();
-    return;
+  if (typeof drawWorldAtmosphere === 'function') {
+    drawWorldAtmosphere();
   }
 
+  ctx.restore();
+
   drawHUD();
-  if (typeof drawBossRushHud === 'function') drawBossRushHud();
+  if (typeof drawBossRushHUD === 'function') drawBossRushHUD();
   if (gameState === 'phone') drawPhoneMenu();
+  if (gameState === 'ability_unlock') drawAbilityUnlockModal();
   drawOverlays();
 }
 
 function gameLoop() {
-  update();
-  draw();
+  updateGame();
+  renderGame();
   requestAnimationFrame(gameLoop);
 }
 

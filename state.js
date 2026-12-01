@@ -8,7 +8,7 @@ const WEAPONS = {
   spear: { name: 'Lanza de sílex', key: '1' },
   sword: { name: 'Espada de bronce', key: '2' },
   greatsword: { name: 'Espadón del Campeón', key: '2' },
-  sling: { name: 'Resortera', key: '3' }
+  sling: { name: 'Honda de cuero', key: '3' }
 };
 
 const SPECIAL_ABILITIES = {
@@ -76,6 +76,7 @@ let cameraZoom = 1;
 let nearbyRock = null;
 let mineParticles = [];
 let collectedClues = [];
+let inventory = [{ id: 'battery_cell', qty: 1 }];
 let frameCount = 0;
 let messageText = '';
 let messageTimer = 0;
@@ -116,7 +117,20 @@ function damagePlayer(amount, invFrames = 60) {
   if (player.invincibleTimer > 0 || raptorFrenzyTimer > 0) return;
 
   let remaining = amount;
-  if (player.armor > 0) {
+
+  // 1. Primero absorbe el Escudo Escarabajo dorado
+  if ((player.scarabShield || 0) > 0) {
+    const absorbedScarab = Math.min(player.scarabShield, remaining);
+    player.scarabShield -= absorbedScarab;
+    remaining -= absorbedScarab;
+    playTone(540, 'triangle', 0.14, 0.16, 220);
+    if (player.scarabShield === 0 && remaining === 0) {
+      showMessage('¡Tu coraza dorada de Escarabajo absorbió el golpe!', 150);
+    }
+  }
+
+  // 2. Luego absorbe la armadura metálica plateada (Coliseo / Ración)
+  if (remaining > 0 && (player.armor || 0) > 0) {
     const absorbed = Math.min(player.armor, remaining);
     player.armor -= absorbed;
     remaining -= absorbed;
@@ -126,6 +140,7 @@ function damagePlayer(amount, invFrames = 60) {
     }
   }
 
+  // 3. Finalmente resta corazones de vida
   if (remaining > 0) {
     player.hp = Math.max(0, player.hp - remaining);
     playSound('hurt');
@@ -167,6 +182,7 @@ function startNewGame() {
   unlockedAbilityData = null;
   cameraZoom = 1;
   collectedClues = [];
+  inventory = [{ id: 'battery_cell', qty: 1 }];
   loadEra(0, false);
   gameState = 'playing';
   playSound('portal');
@@ -197,6 +213,12 @@ function jumpToEraDev(eraIndex, stage = 'start') {
   orbitStones = [];
   unlockedAbilityData = null;
   cameraZoom = 1;
+  inventory = [
+    { id: 'wild_fruit', qty: 2 },
+    { id: 'arena_ration', qty: 1 },
+    { id: 'battery_cell', qty: 2 },
+    { id: 'chrono_core', qty: 1 }
+  ];
 
   loadEra(eraIndex, false);
   gameState = 'playing';
@@ -276,7 +298,8 @@ function loadEra(index, keepPlayerStats = false) {
 
   const prevHp = keepPlayerStats && player ? Math.min(playerBaseMaxHp, player.hp + 1) : playerBaseMaxHp;
   const prevBat = keepPlayerStats && player ? player.battery : 100;
-  const prevArmor = keepPlayerStats && player ? player.armor : 0;
+  const prevArmor = keepPlayerStats && player ? (player.armor || 0) : 0;
+  const prevScarab = keepPlayerStats && player ? (player.scarabShield || 0) : 0;
 
   player = {
     x: currentEra.playerStart.x,
@@ -288,6 +311,7 @@ function loadEra(index, keepPlayerStats = false) {
     maxHp: playerBaseMaxHp,
     armor: prevArmor,
     maxArmor: playerBaseMaxHp,
+    scarabShield: prevScarab,
     facing: 'down',
     isMoving: false,
     invincibleTimer: 0

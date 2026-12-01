@@ -35,8 +35,8 @@ function drawTitleScreen() {
   ctx.fillText('[WASD / Flechas]: Moverse   |   [2x Dir]: Arremetida Raptor', cx, cy - 28);
   ctx.fillText('[ESPACIO]: Pulso Wi-Fi / Escanear patrones de jefes', cx, cy - 2);
   ctx.fillText('[J]: Atacar   |   [1/2/3]: Cambiar arma   |   [Q]: Picar roca', cx, cy + 24);
-  ctx.fillText('[I]: Habilidad Especial   |   [Z]: Cambiar Especial', cx, cy + 50);
-  ctx.fillText('[M / TAB]: Abrir Celular Cronos (Registro de pistas)', cx, cy + 74);
+  ctx.fillText('[I]: Habilidad Especial   |   [U/O]: Cambiar Especial', cx, cy + 50);
+  ctx.fillText('[M / TAB]: Abrir Cronos OS (Armas, Habilidades y Bolsa)', cx, cy + 74);
 
   if (Math.floor(frameCount / 22) % 2 === 0) {
     ctx.fillStyle = '#00f5d4';
@@ -92,94 +92,42 @@ function drawAbilityUnlockModal() {
   ctx.textAlign = 'left';
 }
 
-function drawPhoneMenu() {
-  const cx = canvas.width / 2;
-  const cy = canvas.height / 2;
-  const phoneW = 360;
-  const phoneH = 420;
-  const left = cx - phoneW / 2;
-  const top = cy - phoneH / 2;
-
-  ctx.fillStyle = 'rgba(9, 13, 22, 0.8)';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.fillStyle = '#0f172a';
-  ctx.fillRect(left, top, phoneW, phoneH);
-  ctx.strokeStyle = '#00f5d4';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(left, top, phoneW, phoneH);
-
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(left + 10, top + 10, phoneW - 20, 36);
-  ctx.fillStyle = '#00f5d4';
-  ctx.font = 'bold 13px monospace';
-  ctx.fillText('CRONOS OS v4.2', left + 20, top + 32);
-
-  ctx.fillStyle = player.battery <= 20 ? '#ff4d6d' : '#e2e8f0';
-  ctx.font = '12px monospace';
-  ctx.fillText(`BAT: ${player.battery}%`, left + phoneW - 85, top + 32);
-
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = 'bold 12px monospace';
-  ctx.fillText(`UBICACIÓN: ${currentEra.name}`, left + 20, top + 68);
-
-  ctx.fillStyle = '#fbbf24';
-  ctx.fillText(`PISTAS RECUPERADAS (${collectedClues.length}/4):`, left + 20, top + 96);
-
-  if (collectedClues.length === 0) {
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '12px monospace';
-    ctx.fillText('Sin archivos aún. Usa [ESPACIO] para', left + 20, top + 130);
-    ctx.fillText('rastrear anomalías en cada era.', left + 20, top + 148);
-  } else {
-    collectedClues.forEach((item, idx) => {
-      const itemY = top + 114 + idx * 62;
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(left + 16, itemY, phoneW - 32, 52);
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(left + 16, itemY, phoneW - 32, 52);
-
-      ctx.fillStyle = '#00f5d4';
-      ctx.font = 'bold 11px monospace';
-      ctx.fillText(`✔ ${item.label} (${item.era})`, left + 24, itemY + 18);
-
-      ctx.fillStyle = '#e2e8f0';
-      ctx.font = '10px monospace';
-      const shortTxt = item.text.length > 46 ? item.text.slice(0, 46) + '...' : item.text;
-      ctx.fillText(shortTxt, left + 24, itemY + 37);
-    });
-  }
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '12px monospace';
-  ctx.fillText('Pulsa [M] o [TAB] para volver al juego', cx, top + phoneH - 18);
-  ctx.textAlign = 'left';
-}
-
 function drawHUD() {
   const boxWidth = 18 + player.maxHp * 30;
   ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
   ctx.fillRect(10, 10, boxWidth, 34);
 
+  const scarabCount = player.scarabShield || 0;
+  const metalCount = player.armor || 0;
+
   for (let i = 0; i < player.maxHp; i++) {
     const hx = 20 + i * 30;
     const hy = 31;
-    const hasMetalCoat = i < player.armor && i < player.hp;
+    const isAliveHeart = i < player.hp;
+    const hasScarab = isAliveHeart && i < scarabCount;
+    const hasMetalCoat = isAliveHeart && !hasScarab && i < (scarabCount + metalCount);
 
-    if (hasMetalCoat) {
-      const isScarabShield = unlockedSpecials.includes('scarab') && currentEraIndex === 1;
+    if (hasScarab) {
+      // Coraza dorada del Escarabajo (persiste en todas las eras)
       ctx.font = '20px monospace';
-      ctx.fillStyle = isScarabShield ? '#78350f' : '#475569';
+      ctx.fillStyle = '#78350f';
       ctx.fillText('♥', hx + 1, hy + 1);
-      ctx.fillStyle = isScarabShield ? '#facc15' : '#cbd5e1';
+      ctx.fillStyle = '#facc15';
       ctx.fillText('♥', hx, hy);
-      ctx.fillStyle = isScarabShield ? '#14b8a6' : '#f8fafc';
+      ctx.fillStyle = '#14b8a6';
+      ctx.fillRect(hx + 5, hy - 12, 5, 3);
+    } else if (hasMetalCoat) {
+      // Coraza metálica plateada (Armadura del Coliseo / Ración)
+      ctx.font = '20px monospace';
+      ctx.fillStyle = '#475569';
+      ctx.fillText('♥', hx + 1, hy + 1);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText('♥', hx, hy);
+      ctx.fillStyle = '#f8fafc';
       ctx.fillRect(hx + 5, hy - 12, 5, 3);
     } else {
       ctx.font = '20px monospace';
-      ctx.fillStyle = i < player.hp ? (hasLivingEnergy ? '#00f5d4' : '#ef4444') : '#334155';
+      ctx.fillStyle = isAliveHeart ? (hasLivingEnergy ? '#00f5d4' : '#ef4444') : '#334155';
       ctx.fillText('♥', hx, hy);
     }
   }
@@ -209,7 +157,7 @@ function drawHUD() {
 
     ctx.fillStyle = isReady || isActive ? sp.color : '#cbd5e1';
     ctx.font = 'bold 10px monospace';
-    const switchTxt = unlockedSpecials.length > 1 ? ' [Z]' : '';
+    const switchTxt = unlockedSpecials.length > 1 ? ' [U/O]' : '';
     ctx.fillText(`ESP [I]${switchTxt}: ${sp.name}`, 18, 109);
 
     ctx.fillStyle = '#1e293b';
@@ -257,11 +205,11 @@ function drawHUD() {
   ctx.fillRect(10, canvas.height - 36, canvas.width - 20, 26);
   ctx.fillStyle = '#e2e8f0';
   ctx.font = '12px monospace';
-  const weaponLabel = equippedWeapon === 'sling' ? `Resortera (${slingAmmo})` : WEAPONS[equippedWeapon].name;
+  const weaponLabel = equippedWeapon === 'sling' ? `Honda (${slingAmmo})` : WEAPONS[equippedWeapon].name;
   const swapHint = unlockedWeapons.length > 1 ? ' | [1/2/3]: Arma' : '';
   const pickHint = hasPickaxe ? ' | [Q]: Picar' : '';
   const specHint = unlockedSpecials.length > 0 ? ' | [I]: Especial' : '';
-  ctx.fillText(`[ESPACIO]: Escanear | [J]: ${weaponLabel}${swapHint}${pickHint}${specHint} | [M]: Celular`, 18, canvas.height - 19);
+  ctx.fillText(`[ESPACIO]: Escanear | [J]: ${weaponLabel}${swapHint}${pickHint}${specHint} | [M]: Menú`, 18, canvas.height - 19);
 }
 
 function drawOverlays() {

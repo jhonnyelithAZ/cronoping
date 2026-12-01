@@ -92,7 +92,6 @@ function drawEnemyProjectiles() {
       ctx.fillRect(0, -1, 22, 2);
       ctx.restore();
     } else if (b.kind === 'blue_fire') {
-      // Llamas de fuego de energía (rojo oscuro -> anaranjado -> dorado incandescente)
       const ang = Math.atan2(b.vy, b.vx);
       const r = Math.max(22, b.size * 0.46);
       const step = 4;
@@ -101,7 +100,6 @@ function drawEnemyProjectiles() {
       ctx.translate(cx, cy);
       ctx.rotate(ang);
 
-      // 1. Lenguas exteriores de fuego rojo oscuro / carmesí y estela larga
       for (let i = 0; i < 12; i++) {
         const a = (Math.PI * 2 / 12) * i;
         const isTail = Math.cos(a) < -0.2;
@@ -117,7 +115,6 @@ function drawEnemyProjectiles() {
         ctx.fillRect(px - box / 2, py - box / 2, box, box);
       }
 
-      // 2. Capa media anaranjada ardiente
       const midR = Math.round(r * 0.88 / step) * step;
       ctx.fillStyle = '#9a3412';
       ctx.fillRect(-midR - 2, -midR - 2, midR * 2 + 4, midR * 2 + 4);
@@ -126,7 +123,6 @@ function drawEnemyProjectiles() {
       ctx.fillStyle = '#f97316';
       ctx.fillRect(-midR + 4, -midR + 4, midR * 2 - 8, midR * 2 - 8);
 
-      // 3. Núcleo dorado incandescente
       const coreR = Math.round(r * 0.52 / step) * step;
       ctx.fillStyle = '#facc15';
       ctx.fillRect(-coreR + 2, -coreR, coreR * 2, coreR * 2);
@@ -135,7 +131,6 @@ function drawEnemyProjectiles() {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(2, -4, 6, 8);
 
-      // 4. Brasas doradas y naranjas desprendiéndose hacia atrás
       for (let s = 0; s < 5; s++) {
         const sx = -r * 1.15 - ((frameCount * 3.5 + s * 9) % 28);
         const sy = Math.sin(frameCount * 0.4 + s * 2.1) * (r * 0.8);
@@ -197,7 +192,6 @@ function drawEnemies() {
     const drawY = enemy.y - jumpZ;
     const flipX = !enemy.facingRight;
 
-    // 1. Delegar al renderer propio si este enemigo/jefe tiene módulo aislado
     if (renderers[enemy.type]) {
       const res = renderers[enemy.type](ctx, enemy, { cx, cy, drawY, flipX, jumpZ, animFrame });
       const skipHud = (typeof res === 'object' && res !== null) ? res.skipHud : !!enemy.dormant;
@@ -209,7 +203,6 @@ function drawEnemies() {
 
     if (enemy.isOffscreen) return;
 
-    // 2. Renderizado estándar para enemigos simples
     if (enemy.type === 'raptor' && enemy.aiState === 'windup' && enemy.patternScanned) {
       ctx.save();
       ctx.setLineDash([6, 6]);
@@ -367,6 +360,23 @@ function drawEnemyEffectsAndHud(enemy, cx, cy, drawY, jumpZ, skipHud) {
 }
 
 function drawWeapon() {
+  // Animación de látigo de la Honda de cuero al disparar
+  if (equippedWeapon === 'sling' && attack.cooldown > 8) {
+    const pivotX = player.x + player.size / 2;
+    const pivotY = player.y + player.size / 2;
+    const spin = (18 - attack.cooldown) * 0.7;
+    ctx.save();
+    ctx.translate(pivotX, pivotY);
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(Math.cos(spin) * 14, Math.sin(spin) * 14, Math.cos(spin + 0.6) * 24, Math.sin(spin + 0.6) * 24);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
   if (!attack.active) return;
 
   if (equippedWeapon === 'sword' || equippedWeapon === 'greatsword') {
@@ -392,28 +402,52 @@ function drawWeapon() {
     ctx.translate(pivotX, pivotY);
 
     ctx.beginPath();
-    ctx.arc(0, 0, isGreat ? 34 : 26, startAngle, currentAngle);
-    ctx.strokeStyle = isGreat ? 'rgba(56, 189, 248, 0.45)' : 'rgba(253, 224, 71, 0.35)';
-    ctx.lineWidth = isGreat ? 14 : 10;
+    ctx.arc(0, 0, isGreat ? 52 : 26, startAngle, currentAngle);
+    ctx.strokeStyle = isGreat ? 'rgba(0, 245, 212, 0.38)' : 'rgba(253, 224, 71, 0.35)';
+    ctx.lineWidth = isGreat ? 22 : 10;
     ctx.stroke();
 
     ctx.rotate(currentAngle);
 
     if (isGreat) {
-      ctx.fillStyle = '#f97316';
-      ctx.fillRect(4, -2.5, 4, 5);
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(8, -2, 5, 4);
-      ctx.fillStyle = '#ea580c';
-      ctx.fillRect(13, -8, 4, 16);
+      // Diseño colosal estilo Buster Sword (Cloud - Final Fantasy VII) con mango largo a dos manos
+      // Pomo metálico ancho y empuñadura larga envuelta en cuero rojo
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(2, -3.5, 4, 7);
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(6, -3, 12, 6);
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(8, -2, 8, 2);
 
+      // Guarda metálica gruesa y robusta
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(18, -12, 5, 24);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(19, -11, 3, 22);
+
+      // Cuerpo ancho y largo de la hoja (lomo acero oscuro + filo plateado brillante)
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(23, -8, 34, 11);
       ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(17, -4, 22, 8);
-      ctx.fillStyle = '#fef08a';
-      ctx.fillRect(17, -1.5, 21, 3);
+      ctx.fillRect(23, 3, 34, 5);
       ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(39, -2.5, 4, 5);
+      ctx.fillRect(23, 6, 34, 2.5);
+
+      // Dos ranuras circulares de materia cerca de la guarda
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(27, -4.5, 4, 4);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(34, -4.5, 4, 4);
+
+      // Punta biselada gigante
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(57, -6, 6, 9);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(57, 3, 7, 4);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(63, -2, 5, 6);
     } else {
+      // Espada de bronce clásica
       ctx.fillStyle = '#fbbf24';
       ctx.fillRect(4, -2, 3, 4);
       ctx.fillStyle = '#78350f';
@@ -434,38 +468,39 @@ function drawWeapon() {
 
     ctx.restore();
   } else if (equippedWeapon === 'spear') {
+    // Lanza prehistórica: palo de madera + atadura de cuero + punta de piedra sílex afilada
     const box = getWeaponHitbox();
     const cx = box.x + box.w / 2;
     const cy = box.y + box.h / 2;
 
     if (player.facing === 'up') {
-      ctx.fillStyle = '#5c3a21'; ctx.fillRect(cx - 2, box.y + 11, 4, box.h - 11);
-      ctx.fillStyle = '#92400e'; ctx.fillRect(cx - 1, box.y + 11, 1, box.h - 11);
+      ctx.fillStyle = '#6b4226'; ctx.fillRect(cx - 2, box.y + 12, 4, box.h - 12);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(cx - 1, box.y + 12, 1, box.h - 12);
       ctx.fillStyle = '#d97706'; ctx.fillRect(cx - 3, box.y + 10, 6, 3);
-      ctx.fillStyle = '#94a3b8'; ctx.fillRect(cx - 4, box.y + 6, 8, 4);
-      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(cx - 3, box.y + 3, 6, 3);
-      ctx.fillStyle = '#f8fafc'; ctx.fillRect(cx - 1, box.y, 2, 3);
+      ctx.fillStyle = '#64748b'; ctx.fillRect(cx - 4, box.y + 6, 8, 4);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(cx - 3, box.y + 3, 6, 3);
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(cx - 1.5, box.y, 3, 3);
     } else if (player.facing === 'down') {
-      ctx.fillStyle = '#5c3a21'; ctx.fillRect(cx - 2, box.y, 4, box.h - 11);
-      ctx.fillStyle = '#92400e'; ctx.fillRect(cx - 1, box.y, 1, box.h - 11);
+      ctx.fillStyle = '#6b4226'; ctx.fillRect(cx - 2, box.y, 4, box.h - 12);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(cx - 1, box.y, 1, box.h - 12);
       ctx.fillStyle = '#d97706'; ctx.fillRect(cx - 3, box.y + box.h - 13, 6, 3);
-      ctx.fillStyle = '#94a3b8'; ctx.fillRect(cx - 4, box.y + box.h - 10, 8, 4);
-      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(cx - 3, box.y + box.h - 6, 6, 3);
-      ctx.fillStyle = '#f8fafc'; ctx.fillRect(cx - 1, box.y + box.h - 3, 2, 3);
+      ctx.fillStyle = '#64748b'; ctx.fillRect(cx - 4, box.y + box.h - 10, 8, 4);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(cx - 3, box.y + box.h - 6, 6, 3);
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(cx - 1.5, box.y + box.h - 3, 3, 3);
     } else if (player.facing === 'left') {
-      ctx.fillStyle = '#5c3a21'; ctx.fillRect(box.x + 11, cy - 2, box.w - 11, 4);
-      ctx.fillStyle = '#92400e'; ctx.fillRect(box.x + 11, cy - 1, box.w - 11, 1);
+      ctx.fillStyle = '#6b4226'; ctx.fillRect(box.x + 12, cy - 2, box.w - 12, 4);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(box.x + 12, cy - 1, box.w - 12, 1);
       ctx.fillStyle = '#d97706'; ctx.fillRect(box.x + 10, cy - 3, 3, 6);
-      ctx.fillStyle = '#94a3b8'; ctx.fillRect(box.x + 6, cy - 4, 4, 8);
-      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(box.x + 3, cy - 3, 3, 6);
-      ctx.fillStyle = '#f8fafc'; ctx.fillRect(box.x, cy - 1, 3, 2);
+      ctx.fillStyle = '#64748b'; ctx.fillRect(box.x + 6, cy - 4, 4, 8);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(box.x + 3, cy - 3, 3, 6);
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(box.x, cy - 1.5, 3, 3);
     } else {
-      ctx.fillStyle = '#5c3a21'; ctx.fillRect(box.x, cy - 2, box.w - 11, 4);
-      ctx.fillStyle = '#92400e'; ctx.fillRect(box.x, cy - 1, box.w - 11, 1);
+      ctx.fillStyle = '#6b4226'; ctx.fillRect(box.x, cy - 2, box.w - 12, 4);
+      ctx.fillStyle = '#92400e'; ctx.fillRect(box.x, cy - 1, box.w - 12, 1);
       ctx.fillStyle = '#d97706'; ctx.fillRect(box.x + box.w - 13, cy - 3, 3, 6);
-      ctx.fillStyle = '#94a3b8'; ctx.fillRect(box.x + box.w - 10, cy - 4, 4, 8);
-      ctx.fillStyle = '#cbd5e1'; ctx.fillRect(box.x + box.w - 6, cy - 3, 3, 6);
-      ctx.fillStyle = '#f8fafc'; ctx.fillRect(box.x + box.w - 3, cy - 1, 3, 2);
+      ctx.fillStyle = '#64748b'; ctx.fillRect(box.x + box.w - 10, cy - 4, 4, 8);
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(box.x + box.w - 6, cy - 3, 3, 6);
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(box.x + box.w - 3, cy - 1.5, 3, 3);
     }
   }
 }
@@ -578,7 +613,12 @@ function drawPlayer() {
 
   drawCenteredSprite(ctx, sprite, HERO_PALETTE, player.x, player.y, player.size, 2, flipX, 0);
 
-  if (player.armor > 0) {
+  if ((player.scarabShield || 0) > 0) {
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.92)';
+    ctx.fillRect(player.x + 7, player.y + 8, 10, 6);
+    ctx.fillStyle = '#14b8a6';
+    ctx.fillRect(player.x + 10, player.y + 9, 4, 4);
+  } else if (player.armor > 0) {
     ctx.fillStyle = 'rgba(226, 232, 240, 0.9)';
     ctx.fillRect(player.x + 7, player.y + 8, 10, 6);
   }

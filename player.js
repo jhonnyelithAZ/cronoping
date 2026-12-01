@@ -50,11 +50,11 @@ function activateSpecialAbility() {
     return;
   }
 
-  // 1B. ESPECIAL ESCARABAJO: Otorga +2 de Escudo Escarabajo sobre los corazones + pulso protector
+  // 1B. ESPECIAL ESCARABAJO: Otorga +2 de Escudo Escarabajo dorado persistente sobre los corazones
   if (equippedSpecial === 'scarab') {
     specialEnergy = 0;
     const shieldGain = 2;
-    player.armor = Math.min(player.maxHp, (player.armor || 0) + shieldGain);
+    player.scarabShield = Math.min(player.maxHp, (player.scarabShield || 0) + shieldGain);
     player.invincibleTimer = Math.max(player.invincibleTimer, 24);
     playTone(520, 'triangle', 0.16, 0.14, 880);
     showMessage(`¡ESCUDO ESCARABAJO! +${shieldGain} coraza dorada sobre tus corazones.`, 170);
@@ -211,6 +211,11 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (gameState === 'phone') {
+    if (typeof handlePhoneMenuKey === 'function') handlePhoneMenuKey(key);
+    return;
+  }
+
   if (gameState !== 'playing') return;
 
   // Activar Habilidad Especial con [I] y alternar con [U] (anterior) / [O] (siguiente)
@@ -280,7 +285,7 @@ window.addEventListener('keydown', (e) => {
   if (key === '3' && unlockedWeapons.includes('sling')) {
     equippedWeapon = 'sling';
     playTone(720, 'triangle', 0.06, 0.1);
-    showMessage(`Arma equipada: Resortera (${slingAmmo} piedras)`, 90);
+    showMessage(`Arma equipada: Honda de cuero (${slingAmmo} piedras)`, 90);
   }
 
   if ((key === ' ' || key === 'e') && !pulse.active && player.battery >= 10) {
@@ -412,8 +417,8 @@ function findNearbyRock() {
 function getWeaponHitbox() {
   const isGreatsword = equippedWeapon === 'greatsword';
   const isSword = equippedWeapon === 'sword' || isGreatsword;
-  const reach = isGreatsword ? 40 : (isSword ? 30 : 32);
-  const thickness = isGreatsword ? 36 : (isSword ? 28 : 10);
+  const reach = isGreatsword ? 56 : (isSword ? 30 : 32);
+  const thickness = isGreatsword ? 44 : (isSword ? 28 : 10);
   const cx = player.x + player.size / 2, cy = player.y + player.size / 2;
 
   if (player.facing === 'up')    return { x: cx - thickness / 2, y: player.y - reach, w: thickness, h: reach };
@@ -562,15 +567,15 @@ function updatePlayerMovementAndPickups() {
   if (armorPickup && !armorPickup.collected && getDistanceTo(armorPickup) < 28) {
     armorPickup.collected = true;
     if (armorPickup.type === 'scarab') {
-      player.armor = Math.min(player.maxHp, (player.armor || 0) + 2);
+      player.scarabShield = Math.min(player.maxHp, (player.scarabShield || 0) + 2);
       unlockSpecialAbility('scarab');
       triggerAbilityUnlock({
         badge: 'RELIQUIA EGIPCIA OBTENIDA',
         title: 'ESCUDO ESCARABAJO [I]',
         color: '#eab308',
-        description: 'Recubre hasta 2 corazones con coraza de escarabajo que absorbe daño antes de perder vida.',
+        description: 'Recubre hasta 2 corazones con coraza dorada de escarabajo que absorbe daño en cualquier era.',
         howToUse: 'PULSA [I] PARA RECARGAR TU ESCUDO | [U]/[O] PARA CAMBIAR DE HABILIDAD',
-        subHint: 'Ideal para resistir los golpes pesados de las Momias y del Coloso.'
+        subHint: 'Persiste incluso si equipas armaduras metálicas o raciones del Coliseo.'
       });
     } else {
       player.armor = player.maxArmor;
@@ -580,8 +585,12 @@ function updatePlayerMovementAndPickups() {
   }
 
   if (arenaHealPickup && !arenaHealPickup.collected && getDistanceTo(arenaHealPickup) < 28) {
-    if (player.hp < player.maxHp) {
-      arenaHealPickup.collected = true;
+    arenaHealPickup.collected = true;
+    if (typeof addItemToInventory === 'function') {
+      addItemToInventory('arena_ration', 1);
+      playSound('clue');
+      showMessage('¡Ración del Coliseo guardada en tu Bolsa [M]! (+2 ♥ y +1 🛡️ al usar)', 190);
+    } else {
       player.hp = Math.min(player.maxHp, player.hp + 1);
       playSound('heal');
       showMessage('¡Provisiones de la arena recogidas! (+1 ♥)', 160);
@@ -607,8 +616,14 @@ function updatePlayerMovementAndPickups() {
   }
 
   if (fruitTree && fruitTree.fruits > 0 && fruitTree.cooldown === 0 && getDistanceTo(fruitTree) < 34) {
-    if (player.hp < player.maxHp) {
-      player.hp++; fruitTree.fruits--; fruitTree.cooldown = 45;
+    fruitTree.fruits--;
+    fruitTree.cooldown = 35;
+    if (typeof addItemToInventory === 'function') {
+      addItemToInventory('wild_fruit', 1);
+      playSound('clue');
+      showMessage(`¡Fruta Silvestre guardada en tu Bolsa [M]! (Restantes en árbol: ${fruitTree.fruits})`, 190);
+    } else if (player.hp < player.maxHp) {
+      player.hp++;
       playSound('heal');
       showMessage(`Comiste una fruta silvestre (+1 ♥). Frutos restantes: ${fruitTree.fruits}`, 160);
     }
@@ -627,7 +642,7 @@ function updatePlayerMovementAndPickups() {
     slingAmmo += slingshotPickup.ammo;
     equippedWeapon = 'sling';
     playSound('clue');
-    showMessage(`¡Encontraste una RESORTERA con ${slingshotPickup.ammo} piedras! Usa [3] para equiparla.`, 260);
+    showMessage(`¡Encontraste una HONDA DE CUERO con ${slingshotPickup.ammo} piedras! Usa [3] para equiparla.`, 260);
   }
 }
 
