@@ -104,42 +104,15 @@ function activateSpecialAbility() {
     return;
   }
 
-  // 3. ESPECIAL ESPADÓN: Tormenta de 8 ondas de aire cortantes alrededor
+  // 3. ESPECIAL ESPADÓN: Torbellino giratorio continuo de 3s (estilo Link clásico) con mitad de daño recibido
   if (equippedSpecial === 'greatsword') {
     specialEnergy = 0;
-    const cx = player.x + player.size / 2;
-    const cy = player.y + player.size / 2;
-
-    for (let i = 0; i < 8; i++) {
-      const ang = (Math.PI * 2 / 8) * i;
-      projectiles.push({
-        kind: 'air_wave',
-        x: cx - 8,
-        y: cy - 8,
-        size: 16,
-        vx: Math.cos(ang) * 8.4,
-        vy: Math.sin(ang) * 8.4,
-        life: 36
-      });
-    }
-
-    for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
-      const b = enemyProjectiles[i];
-      if (Math.hypot((b.x + b.size / 2) - cx, (b.y + b.size / 2) - cy) < 110) {
-        enemyProjectiles.splice(i, 1);
-      }
-    }
-    enemies.forEach((e) => {
-      if (!e.alive || e.dormant || e.isAirborne || e.isOffscreen) return;
-      const d = Math.hypot((e.x + e.size / 2) - cx, (e.y + e.size / 2) - cy);
-      if (d < 85) {
-        damageEnemy(e, ((e.x + e.size / 2) - cx) / (d || 1), ((e.y + e.size / 2) - cy) / (d || 1), false, 'greatsword', 2);
-      }
-    });
-
+    greatswordSpinTimer = 180;
+    greatswordSpinAngle = 0;
+    attack.active = false;
     playSound('sword');
-    playTone(760, 'sine', 0.16, 0.14, 300);
-    showMessage('¡TORMENTA DE FILO! Ondas cortantes liberadas.', 150);
+    playTone(760, 'sine', 0.18, 0.15, 320);
+    showMessage('¡TORBELLINO DEL ESPADÓN (3s)! Gira y muévete con [WASD] (50% defensa).', 170);
     return;
   }
 
@@ -234,7 +207,7 @@ window.addEventListener('keydown', (e) => {
 
   // Pasiva: Arremetida Raptor con doble toque
   const dir = getDirectionFromKey(key);
-  if (dir && !e.repeat && hasRaptorDash && raptorFrenzyTimer <= 0 && !kamehameha.active) {
+  if (dir && !e.repeat && hasRaptorDash && raptorFrenzyTimer <= 0 && greatswordSpinTimer <= 0 && !kamehameha.active) {
     if (dash.cooldown > 0 || dash.timer > 0) {
       lastTapDir = '';
     } else {
@@ -298,7 +271,7 @@ window.addEventListener('keydown', (e) => {
   }
 
   // Ataque normal con [J] (o [F])
-  if ((key === 'j' || key === 'f') && attack.cooldown === 0 && !kamehameha.active) {
+  if ((key === 'j' || key === 'f') && attack.cooldown === 0 && !kamehameha.active && greatswordSpinTimer <= 0) {
     if (equippedWeapon === 'sling') {
       if (slingAmmo > 0) {
         slingAmmo--;
@@ -449,7 +422,7 @@ function updatePlayerMovementAndPickups() {
   if (charger.cooldown > 0) charger.cooldown--;
   if (fruitTree && fruitTree.cooldown > 0) fruitTree.cooldown--;
 
-  if (unlockedSpecials.length > 0 && raptorFrenzyTimer <= 0 && !kamehameha.active && specialEnergy < specialMaxEnergy) {
+  if (unlockedSpecials.length > 0 && raptorFrenzyTimer <= 0 && greatswordSpinTimer <= 0 && !kamehameha.active && specialEnergy < specialMaxEnergy) {
     specialEnergy = Math.min(specialMaxEnergy, specialEnergy + 0.24);
   }
 
@@ -474,6 +447,49 @@ function updatePlayerMovementAndPickups() {
 
     kamehameha.dirX = player.facing === 'left' ? -1 : player.facing === 'right' ? 1 : 0;
     kamehameha.dirY = player.facing === 'up' ? -1 : player.facing === 'down' ? 1 : 0;
+  } else if (greatswordSpinTimer > 0) {
+    // Torbellino giratorio continuo de 3 segundos controlado por el jugador
+    greatswordSpinTimer--;
+    greatswordSpinAngle += 0.48;
+
+    const spinMoveSpeed = player.speed * 1.12;
+    if (keys['a'] || keys['arrowleft'])  { nextX -= spinMoveSpeed; player.facing = 'left'; player.isMoving = true; }
+    if (keys['d'] || keys['arrowright']) { nextX += spinMoveSpeed; player.facing = 'right'; player.isMoving = true; }
+    if (canMoveTo(nextX, player.y, player.size)) player.x = nextX;
+
+    if (keys['w'] || keys['arrowup'])    { nextY -= spinMoveSpeed; player.facing = 'up'; player.isMoving = true; }
+    if (keys['s'] || keys['arrowdown'])  { nextY += spinMoveSpeed; player.facing = 'down'; player.isMoving = true; }
+    if (canMoveTo(player.x, nextY, player.size)) player.y = nextY;
+
+    if (greatswordSpinTimer % 14 === 0) {
+      playTone(620, 'sine', 0.08, 0.09, 340);
+    }
+
+    const cx = player.x + player.size / 2;
+    const cy = player.y + player.size / 2;
+    const spinRadius = 72;
+
+    // Desvía/destruye proyectiles enemigos que entren en el remolino
+    for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+      const b = enemyProjectiles[i];
+      if (Math.hypot((b.x + b.size / 2) - cx, (b.y + b.size / 2) - cy) <= spinRadius) {
+        enemyProjectiles.splice(i, 1);
+      }
+    }
+
+    // Corta a todos los enemigos dentro del radio del Espadón giratorio
+    enemies.forEach((enemy) => {
+      if (!enemy.alive || enemy.dormant || enemy.isAirborne || enemy.isOffscreen) return;
+      if (enemy.frenzyHitCooldown > 0) return;
+      const ex = enemy.x + enemy.size / 2;
+      const ey = enemy.y + enemy.size / 2;
+      const dist = Math.hypot(ex - cx, ey - cy);
+      if (dist <= spinRadius + enemy.size * 0.4) {
+        enemy.frenzyHitCooldown = 18;
+        const mag = dist || 1;
+        damageEnemy(enemy, (ex - cx) / mag, (ey - cy) / mag, false, 'greatsword', 2);
+      }
+    });
   } else if (raptorFrenzyTimer > 0) {
     raptorFrenzyTimer--;
     player.isMoving = true;
@@ -607,10 +623,10 @@ function updatePlayerMovementAndPickups() {
     equippedWeapon = 'greatsword';
     triggerAbilityUnlock({
       badge: 'ARMA LEGENDARIA OBTENIDA',
-      title: 'ESPADÓN + TORMENTA DE FILO [I]',
+      title: 'ESPADÓN + TORBELLINO [I]',
       color: '#f97316',
-      description: 'Golpe directo: x2 de daño. Onda de aire: daño normal. Especial [I]: anillo cortante.',
-      howToUse: 'PULSA [J] PARA CORTAR O [I] PARA DESATAR LA TORMENTA DE FILO',
+      description: 'Golpe directo: x2 de daño + onda de aire. Especial [I]: giro continuo de 3s con 50% defensa.',
+      howToUse: 'PULSA [J] PARA CORTAR O [I] PARA ACTIVAR EL TORBELLINO GIRATORIO',
       subHint: 'Golpea al Campeón mientras embiste para romper su guardia de escudo.'
     });
   }

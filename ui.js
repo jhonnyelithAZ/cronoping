@@ -108,7 +108,6 @@ function drawHUD() {
     const hasMetalCoat = isAliveHeart && !hasScarab && i < (scarabCount + metalCount);
 
     if (hasScarab) {
-      // Coraza dorada del Escarabajo (persiste en todas las eras)
       ctx.font = '20px monospace';
       ctx.fillStyle = '#78350f';
       ctx.fillText('♥', hx + 1, hy + 1);
@@ -117,7 +116,6 @@ function drawHUD() {
       ctx.fillStyle = '#14b8a6';
       ctx.fillRect(hx + 5, hy - 12, 5, 3);
     } else if (hasMetalCoat) {
-      // Coraza metálica plateada (Armadura del Coliseo / Ración)
       ctx.font = '20px monospace';
       ctx.fillStyle = '#475569';
       ctx.fillText('♥', hx + 1, hy + 1);
@@ -145,8 +143,8 @@ function drawHUD() {
   if (unlockedSpecials.length > 0 && equippedSpecial) {
     const sp = SPECIAL_ABILITIES[equippedSpecial];
     const isReady = specialEnergy >= specialMaxEnergy;
-    const isActive = raptorFrenzyTimer > 0 || kamehameha.active;
-    const activeTimer = raptorFrenzyTimer > 0 ? raptorFrenzyTimer : kamehameha.timer;
+    const isActive = raptorFrenzyTimer > 0 || greatswordSpinTimer > 0 || kamehameha.active;
+    const activeTimer = raptorFrenzyTimer > 0 ? raptorFrenzyTimer : (greatswordSpinTimer > 0 ? greatswordSpinTimer : kamehameha.timer);
     const ratio = isActive ? (activeTimer / 180) : (specialEnergy / specialMaxEnergy);
 
     ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';

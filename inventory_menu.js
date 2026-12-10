@@ -51,9 +51,9 @@ const SPECIAL_CATALOG = {
     desc: 'Lanza las rocas de tu órbita contra el enemigo más cercano.'
   },
   greatsword: {
-    name: 'Tormenta de Filo [I]',
-    stat: '8 Ondas cortantes + Barrido',
-    desc: 'Libera un anillo de 8 ondas de aire y destruye proyectiles cercanos.'
+    name: 'Torbellino Espadón (3s) [I]',
+    stat: 'Giro continuo 360° + 50% Defensa',
+    desc: 'Giras la espada alrededor tuyo durante 3s cortando y desviando disparos.'
   },
   architect: {
     name: 'Energía Viviente (3s) [I]',
@@ -144,22 +144,18 @@ function addItemToInventory(itemId, qty = 1) {
   }
 }
 
-// Dibuja la miniatura visual de cada arma dentro del inventario
 function drawWeaponPreviewIcon(weaponId, cx, cy) {
   ctx.save();
   ctx.translate(cx, cy);
 
   if (weaponId === 'spear') {
-    // Palo de madera + atadura de cuero + punta de sílex tallada
     ctx.rotate(-Math.PI / 4);
     ctx.fillStyle = '#78350f';
     ctx.fillRect(-18, -2, 24, 4);
     ctx.fillStyle = '#92400e';
     ctx.fillRect(-18, -1, 24, 1);
-    // Atadura de cuero
     ctx.fillStyle = '#d97706';
     ctx.fillRect(5, -3, 4, 6);
-    // Punta de piedra sílex afilada
     ctx.fillStyle = '#64748b';
     ctx.fillRect(9, -4, 5, 8);
     ctx.fillStyle = '#94a3b8';
@@ -167,7 +163,6 @@ function drawWeaponPreviewIcon(weaponId, cx, cy) {
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(18, -1.5, 4, 3);
   } else if (weaponId === 'sword') {
-    // Espada de bronce clásica
     ctx.rotate(-Math.PI / 4);
     ctx.fillStyle = '#92400e';
     ctx.fillRect(-16, -2, 6, 4);
@@ -180,36 +175,29 @@ function drawWeaponPreviewIcon(weaponId, cx, cy) {
     ctx.fillStyle = '#f59e0b';
     ctx.fillRect(14, -2, 4, 4);
   } else if (weaponId === 'greatsword') {
-    // Espadón estilo Buster Sword (Cloud FFVII)
     ctx.rotate(-Math.PI / 4);
-    // Pomo y empuñadura roja/acero
     ctx.fillStyle = '#94a3b8';
     ctx.fillRect(-19, -2.5, 3, 5);
     ctx.fillStyle = '#991b1b';
     ctx.fillRect(-16, -2, 6, 4);
-    // Guarda metálica gruesa
     ctx.fillStyle = '#475569';
     ctx.fillRect(-10, -8, 4, 16);
-    // Hoja ancha oscura + filo plateado inferior
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(-6, -6, 22, 8);
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(-6, 2, 22, 4);
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(-6, 4, 22, 2);
-    // Punta biselada
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(16, -4, 4, 6);
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(16, 2, 5, 3);
     ctx.fillRect(20, -1, 3, 4);
-    // 2 ranuras de materia
     ctx.fillStyle = '#00f5d4';
     ctx.fillRect(-3, -3, 3, 3);
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(2, -3, 3, 3);
   } else if (weaponId === 'sling') {
-    // Honda primitiva de cuero con piedra en el centro
     ctx.strokeStyle = '#b45309';
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -224,7 +212,6 @@ function drawWeaponPreviewIcon(weaponId, cx, cy) {
     ctx.quadraticCurveTo(-2, 11, 14, -10);
     ctx.stroke();
 
-    // Bolsa de cuero y piedra
     ctx.fillStyle = '#78350f';
     ctx.fillRect(-5, 0, 10, 6);
     ctx.fillStyle = '#cbd5e1';
@@ -237,7 +224,6 @@ function drawWeaponPreviewIcon(weaponId, cx, cy) {
 }
 
 function getActiveMenuEntries() {
-  // Pestaña 0: ARMAMENTO
   if (menuTabIndex === 0) {
     return unlockedWeapons.map((wId) => ({
       kind: 'weapon',
@@ -249,7 +235,6 @@ function getActiveMenuEntries() {
     }));
   }
 
-  // Pestaña 1: HABILIDADES ESPECIALES [I]
   if (menuTabIndex === 1) {
     return unlockedSpecials.map((sId) => ({
       kind: 'special',
@@ -261,7 +246,6 @@ function getActiveMenuEntries() {
     }));
   }
 
-  // Pestaña 2: PASIVAS Y HERRAMIENTAS
   if (menuTabIndex === 2) {
     const list = [];
     if (hasPickaxe) {
@@ -307,7 +291,6 @@ function getActiveMenuEntries() {
     return list;
   }
 
-  // Pestaña 3: BOLSA DE ÍTEMS
   if (menuTabIndex === 3) {
     return (inventory || [])
       .filter(entry => entry.qty > 0 && ITEM_DEFINITIONS[entry.id])
@@ -325,7 +308,6 @@ function getActiveMenuEntries() {
       });
   }
 
-  // Pestaña 4: PISTAS DE LA HISTORIA
   return collectedClues.map((c, idx) => ({
     kind: 'clue',
     id: c.label,
@@ -432,7 +414,6 @@ function drawPhoneMenu() {
   ctx.lineWidth = 2.5;
   ctx.strokeRect(left, top, panelW, panelH);
 
-  // Encabezado
   ctx.fillStyle = '#1e293b';
   ctx.fillRect(left + 10, top + 10, panelW - 20, 38);
   ctx.fillStyle = '#00f5d4';
@@ -443,7 +424,6 @@ function drawPhoneMenu() {
   ctx.font = '12px monospace';
   ctx.fillText(`♥ ${player.hp}/${player.maxHp}  🛡️ ${player.armor || 0}  ⚡ ${Math.floor(specialEnergy)}%  🔋 ${player.battery}%`, left + 390, top + 33);
 
-  // Barra de 5 Pestañas
   const tabW = (panelW - 28) / MENU_TABS.length;
   MENU_TABS.forEach((tab, idx) => {
     const tx = left + 14 + idx * tabW;
@@ -475,7 +455,6 @@ function drawPhoneMenu() {
     });
   });
 
-  // Lista de elementos
   const entries = getActiveMenuEntries();
   if (menuItemIndex >= entries.length) menuItemIndex = Math.max(0, entries.length - 1);
 
@@ -513,7 +492,6 @@ function drawPhoneMenu() {
 
       let textOffsetX = 12;
 
-      // Si es un arma, dibuja su recuadro con el diseño visual del arma
       if (entry.kind === 'weapon') {
         ctx.fillStyle = '#090d16';
         ctx.fillRect(rx + 8, ry + 8, 45, 45);
@@ -572,7 +550,6 @@ function drawPhoneMenu() {
     });
   }
 
-  // Pie de ayuda + botón cerrar
   ctx.fillStyle = '#1e293b';
   ctx.fillRect(left + 10, top + panelH - 42, panelW - 20, 32);
   ctx.fillStyle = '#94a3b8';

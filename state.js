@@ -15,7 +15,7 @@ const SPECIAL_ABILITIES = {
   raptor: { name: 'Frenesí Raptor (3s)', color: '#00f5d4' },
   scarab: { name: 'Escudo Escarabajo (+2 🛡️)', color: '#eab308' },
   colossus: { name: 'Lluvia de Meteoros', color: '#f59e0b' },
-  greatsword: { name: 'Tormenta de Filo', color: '#f97316' },
+  greatsword: { name: 'Torbellino Espadón (3s)', color: '#f97316' },
   architect: { name: 'Energía Viviente (3s)', color: '#38bdf8' }
 };
 
@@ -40,6 +40,10 @@ let raptorFrenzyTimer = 0;
 let raptorFrenzyDirX = 0;
 let raptorFrenzyDirY = 1;
 let raptorTrail = [];
+
+// Estado Especial Torbellino Espadón (3s estilo Link clásico)
+let greatswordSpinTimer = 0;
+let greatswordSpinAngle = 0;
 
 // Estado Habilidad Energía Viviente (Arquitecto Era 4)
 let hasLivingEnergy = false;
@@ -116,7 +120,16 @@ function showMessage(text, duration = 240) {
 function damagePlayer(amount, invFrames = 60) {
   if (player.invincibleTimer > 0 || raptorFrenzyTimer > 0) return;
 
-  let remaining = amount;
+  // Durante el Torbellino del Espadón recibe la mitad de daño (o esquiva impactos leves de 1)
+  let remaining = greatswordSpinTimer > 0
+    ? (amount <= 1 ? (frameCount % 2 === 0 ? 1 : 0) : Math.ceil(amount * 0.5))
+    : amount;
+
+  if (remaining <= 0) {
+    player.invincibleTimer = Math.max(player.invincibleTimer, 28);
+    playTone(740, 'triangle', 0.08, 0.12, 420);
+    return;
+  }
 
   // 1. Primero absorbe el Escudo Escarabajo dorado
   if ((player.scarabShield || 0) > 0) {
@@ -178,6 +191,8 @@ function startNewGame() {
   specialEnergy = 100;
   raptorFrenzyTimer = 0;
   raptorTrail = [];
+  greatswordSpinTimer = 0;
+  greatswordSpinAngle = 0;
   orbitStones = [];
   unlockedAbilityData = null;
   cameraZoom = 1;
@@ -332,6 +347,8 @@ function loadEra(index, keepPlayerStats = false) {
   dash = { timer: 0, cooldown: 0, dirX: 0, dirY: 0 };
   raptorFrenzyTimer = 0;
   raptorTrail = [];
+  greatswordSpinTimer = 0;
+  greatswordSpinAngle = 0;
   kamehameha = { active: false, timer: 0, dirX: 0, dirY: 1, endX: 0, endY: 0, targetBlock: null };
   lastTapDir = '';
   lastTapTime = 0;

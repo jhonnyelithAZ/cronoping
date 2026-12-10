@@ -359,7 +359,83 @@ function drawEnemyEffectsAndHud(enemy, cx, cy, drawY, jumpZ, skipHud) {
   }
 }
 
+function drawBusterSwordShape() {
+  // Pomo metálico ancho y empuñadura larga a dos manos envuelta en cuero rojo
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(2, -3.5, 4, 7);
+  ctx.fillStyle = '#991b1b';
+  ctx.fillRect(6, -3, 12, 6);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(8, -2, 8, 2);
+
+  // Guarda metálica gruesa y robusta
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(18, -12, 5, 24);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(19, -11, 3, 22);
+
+  // Cuerpo ancho y largo de la hoja (lomo acero oscuro + filo plateado brillante)
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(23, -8, 34, 11);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(23, 3, 34, 5);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(23, 6, 34, 2.5);
+
+  // Dos ranuras circulares de materia cerca de la guarda
+  ctx.fillStyle = '#00f5d4';
+  ctx.fillRect(27, -4.5, 4, 4);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(34, -4.5, 4, 4);
+
+  // Punta biselada gigante
+  ctx.fillStyle = '#1e293b';
+  ctx.fillRect(57, -6, 6, 9);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.fillRect(57, 3, 7, 4);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(63, -2, 5, 6);
+}
+
 function drawWeapon() {
+  // Habilidad Especial: Torbellino giratorio continuo de 3s estilo Link clásico
+  if (greatswordSpinTimer > 0) {
+    const pivotX = player.x + player.size / 2;
+    const pivotY = player.y + player.size / 2;
+
+    ctx.save();
+    ctx.translate(pivotX, pivotY);
+
+    // Aura defensiva (50% reducción de daño)
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.16)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Estela circular cortante completa de 360°
+    ctx.beginPath();
+    ctx.arc(0, 0, 56, greatswordSpinAngle - 2.3, greatswordSpinAngle);
+    ctx.strokeStyle = 'rgba(0, 245, 212, 0.42)';
+    ctx.lineWidth = 24;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 64, greatswordSpinAngle - 1.6, greatswordSpinAngle);
+    ctx.strokeStyle = 'rgba(249, 115, 22, 0.72)';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    // Buster Sword girando a toda velocidad
+    ctx.rotate(greatswordSpinAngle);
+    drawBusterSwordShape();
+
+    ctx.restore();
+    return;
+  }
+
   // Animación de látigo de la Honda de cuero al disparar
   if (equippedWeapon === 'sling' && attack.cooldown > 8) {
     const pivotX = player.x + player.size / 2;
@@ -410,42 +486,7 @@ function drawWeapon() {
     ctx.rotate(currentAngle);
 
     if (isGreat) {
-      // Diseño colosal estilo Buster Sword (Cloud - Final Fantasy VII) con mango largo a dos manos
-      // Pomo metálico ancho y empuñadura larga envuelta en cuero rojo
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(2, -3.5, 4, 7);
-      ctx.fillStyle = '#991b1b';
-      ctx.fillRect(6, -3, 12, 6);
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(8, -2, 8, 2);
-
-      // Guarda metálica gruesa y robusta
-      ctx.fillStyle = '#475569';
-      ctx.fillRect(18, -12, 5, 24);
-      ctx.fillStyle = '#94a3b8';
-      ctx.fillRect(19, -11, 3, 22);
-
-      // Cuerpo ancho y largo de la hoja (lomo acero oscuro + filo plateado brillante)
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(23, -8, 34, 11);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(23, 3, 34, 5);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(23, 6, 34, 2.5);
-
-      // Dos ranuras circulares de materia cerca de la guarda
-      ctx.fillStyle = '#00f5d4';
-      ctx.fillRect(27, -4.5, 4, 4);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(34, -4.5, 4, 4);
-
-      // Punta biselada gigante
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(57, -6, 6, 9);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(57, 3, 7, 4);
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(63, -2, 5, 6);
+      drawBusterSwordShape();
     } else {
       // Espada de bronce clásica
       ctx.fillStyle = '#fbbf24';
@@ -468,7 +509,6 @@ function drawWeapon() {
 
     ctx.restore();
   } else if (equippedWeapon === 'spear') {
-    // Lanza prehistórica: palo de madera + atadura de cuero + punta de piedra sílex afilada
     const box = getWeaponHitbox();
     const cx = box.x + box.w / 2;
     const cy = box.y + box.h / 2;
@@ -606,7 +646,12 @@ function drawPlayer() {
 
   const walkStep = player.isMoving ? Math.floor(frameCount / 8) % 2 : 0;
   let sprite = HERO_DOWN_1, flipX = false;
-  if (player.facing === 'down') sprite = walkStep === 0 ? HERO_DOWN_1 : HERO_DOWN_2;
+  if (greatswordSpinTimer > 0) {
+    const spinDirs = [HERO_DOWN_1, HERO_SIDE_1, HERO_UP_1, HERO_SIDE_1];
+    const dirIdx = Math.floor(frameCount / 3) % 4;
+    sprite = spinDirs[dirIdx];
+    flipX = dirIdx === 3;
+  } else if (player.facing === 'down') sprite = walkStep === 0 ? HERO_DOWN_1 : HERO_DOWN_2;
   else if (player.facing === 'up') sprite = walkStep === 0 ? HERO_UP_1 : HERO_UP_2;
   else if (player.facing === 'right') sprite = walkStep === 0 ? HERO_SIDE_1 : HERO_SIDE_2;
   else if (player.facing === 'left') { sprite = walkStep === 0 ? HERO_SIDE_1 : HERO_SIDE_2; flipX = true; }
